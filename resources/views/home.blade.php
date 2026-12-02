@@ -199,7 +199,7 @@
         <p class="muted" style="margin:.8rem 0 0">Pick a city from the Location list below, or show times for any ZIP code:</p>
         @if ($zipsLoaded)
             <input type="text" name="zip[]" placeholder="ZIP code" inputmode="numeric" maxlength="10" aria-label="ZIP code" style="margin-top:.4rem">
-            <input type="text" name="label[]" placeholder="Name (optional), e.g. Someville SDA Church" maxlength="60" aria-label="Name" style="margin-top:.4rem">
+            <input type="text" name="label[]" placeholder="Name (optional, filled in from the ZIP)" maxlength="60" aria-label="Name" style="margin-top:.4rem">
         @endif
         <p style="margin:.9rem 0 .4rem"><button class="btn big" type="submit" style="width:100%">Show schedule</button></p>
         <p class="muted api-links" style="margin:.6rem 0 0">
@@ -221,8 +221,8 @@
             @php($pdfs = [])
             @foreach ($mobile['locations'] as $i => $loc)
                 @php($pdfs[$i] = $pdf = $loc['id'] !== null
-                    ? route('schedule.pdf', ['year' => $selectedYear, 'cities' => $loc['id']])
-                    : route('schedule.pdf', ['year' => $selectedYear, 'zip' => \App\Support\ShareQuery::zipParam([$loc])]))
+                    ? route('print', ['year' => $selectedYear, 'cities' => $loc['id']])
+                    : route('print', ['year' => $selectedYear, 'zip' => \App\Support\ShareQuery::zipParam([$loc])]))
                 <option value="{{ $i }}" data-key="{{ $loc['id'] !== null ? 'c'.$loc['id'] : 'z'.$loc['zip'] }}" data-pdf="{{ $pdf }}" @selected($i === $mobileDefault)>{{ $loc['name'] }}</option>
             @endforeach
         </select>
@@ -233,7 +233,7 @@
         <div class="sub">{{ str_replace('{year}', $selectedYear, \App\Models\Setting::get('schedule_title')) }}</div>
     </div>
 
-    <p class="m-top-pdf"><a class="btn big gold m-pdf" target="_blank" rel="noopener" href="{{ $pdfs[$mobileDefault] ?? '#' }}">View/Print PDF</a></p>
+    <p class="m-top-pdf"><a class="btn big gold m-pdf" href="{{ $pdfs[$mobileDefault] ?? '#' }}">View/Print PDF</a></p>
 
     <div class="m-list sel-{{ $mobileDefault }}" id="m-list">
         @foreach ($mobile['months'] as $month)
@@ -252,7 +252,7 @@
     <p class="muted" style="margin-top:1rem">Times are Friday sunset (the day before the Sabbath date shown), in the location's local time zone.</p>
 
     <div class="m-actions">
-        <a class="btn big gold m-pdf" target="_blank" rel="noopener" href="{{ $pdfs[$mobileDefault] ?? '#' }}">View/Print PDF</a>
+        <a class="btn big gold m-pdf" href="{{ $pdfs[$mobileDefault] ?? '#' }}">View/Print PDF</a>
     </div>
 
 </div>
@@ -327,6 +327,26 @@ const shortQuery = form => {
     else location.href = url;
 }));
 
+// Fill in the heading from the ZIP code, unless the person typed their own.
+const zipUrl = @json(url('/zip'));
+document.addEventListener('input', async e => {
+    const z = e.target;
+    if (!z.matches || !z.matches('input[name="zip[]"]')) return;
+    const label = z.parentElement.querySelector('input[name="label[]"]') || [...z.closest('form').querySelectorAll('input[name="label[]"]')][[...z.closest('form').querySelectorAll('input[name="zip[]"]')].indexOf(z)];
+    if (!label) return;
+    const zip = z.value.replace(/\D/g, '').slice(0, 5);
+    if (zip.length < 5) { if (label.dataset.auto === '1') { label.value = ''; label.dataset.auto = ''; } return; }
+    if (label.value !== '' && label.dataset.auto !== '1') return;
+    try {
+        const r = await fetch(zipUrl + '/' + zip, {headers: {Accept: 'application/json'}});
+        if (!r.ok) throw 0;
+        const d = await r.json();
+        if (z.value.replace(/\D/g, '').slice(0, 5) !== zip) return;
+        if (label.value === '' || label.dataset.auto === '1') { label.value = d.city; label.dataset.auto = '1'; }
+    } catch (err) { if (label.dataset.auto === '1') { label.value = ''; label.dataset.auto = ''; } }
+});
+document.addEventListener('input', e => { if (e.target.matches?.('input[name="label[]"]') && e.isTrusted) e.target.dataset.auto = ''; });
+
 const toast = document.getElementById('toast');
 document.getElementById('share')?.addEventListener('click', async () => {
     const url = location.href;
@@ -352,7 +372,7 @@ gear?.addEventListener('click', () => {
 const zips = document.getElementById('zips');
 document.getElementById('add-zip')?.addEventListener('click', () => {
     const row = zips.querySelector('.zip-row').cloneNode(true);
-    row.querySelectorAll('input').forEach(i => i.value = '');
+    row.querySelectorAll('input').forEach(i => { i.value = ''; delete i.dataset.auto; });
     zips.appendChild(row);
     row.querySelector('input').focus();
 });

@@ -79,6 +79,38 @@ class ScheduleController extends Controller
         return redirect()->route('home', $request->query(), 301);
     }
 
+    /** Phone-friendly picker: tick the locations to include, then open the PDF. */
+    public function print(Request $request)
+    {
+        $years = $this->builder->availableYears();
+        if ($years->isEmpty()) {
+            return redirect()->route('home');
+        }
+        $year = (int) $request->query('year');
+        $year = $years->contains($year) ? $year : (int) $years->last();
+        $cities = City::query()->orderBy('sort_order')->orderBy('name')->get();
+        $zips = ShareQuery::custom($request);
+        $known = ZipCode::query()->whereIn('zip', array_column($zips, 'zip'))->pluck('zip')->all();
+        $zips = array_values(array_filter($zips, fn ($c) => in_array($c['zip'], $known, true)));
+
+        return view('print', [
+            'years' => $years,
+            'year' => $year,
+            'cities' => $cities,
+            'zips' => $zips,
+            'checked' => ShareQuery::cities($request) ?? ($zips ? [] : $cities->where('is_default', true)->pluck('id')->all()),
+        ]);
+    }
+
+    /** City name for a ZIP code, used to fill in the column heading as people type. */
+    public function zip(string $zip)
+    {
+        $row = ZipCode::query()->find(substr(preg_replace('/\D/', '', $zip), 0, 5));
+        abort_unless($row, 404);
+
+        return response()->json(['city' => $row->city, 'state' => $row->state]);
+    }
+
     public function pdf(Request $request)
     {
         [$schedule, $errors] = $this->resolve($request);
