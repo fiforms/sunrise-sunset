@@ -39,12 +39,12 @@ class ScheduleTest extends TestCase
         ZipCode::create(['zip' => '37205', 'city' => 'Nashville', 'state' => 'TN', 'county' => 'Davidson', 'latitude' => 36.1, 'longitude' => -86.87, 'timezone' => 'America/Chicago']);
     }
 
-    public function test_home_page_shows_the_default_schedule_with_a_gear_for_options(): void
+    public function test_home_page_shows_the_default_schedule_with_a_choose_button(): void
     {
         $this->get('/')->assertOk()
             ->assertSee('Local Church Budget')->assertSee('5:22')->assertSee('Charlotte')
             ->assertDontSee('Raleigh</small>', false) // not selected by default
-            ->assertSee('id="gear"', false)->assertSee('View/Print PDF')->assertDontSee('window.print');
+            ->assertSee('id="gear"', false)->assertSee('Choose Year and Locations')->assertSee('View/Print PDF')->assertDontSee('window.print');
     }
 
     public function test_phone_layout_has_a_location_dropdown_with_every_city_and_month_headings(): void

@@ -82,9 +82,7 @@
 @endpush
 
 @section('header-tools')
-    <button type="button" class="gear" id="gear" aria-controls="options" aria-expanded="{{ $openOptions ? 'true' : 'false' }}" title="Change options" aria-label="Change options">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
-    </button>
+    <button type="button" class="gear" id="gear" aria-controls="options" aria-expanded="{{ $openOptions ? 'true' : 'false' }}">Choose Year and Locations</button>
 @endsection
 
 @section('content')
@@ -155,7 +153,7 @@
         </div>
     @endforeach
     @if (empty($schedule['pages']))<div class="alert err">There are no offerings entered for {{ $schedule['year'] }}.</div>@endif
-    <p class="muted noprint">Times are Friday sunset in each location's local time zone, rounded to the nearest minute. Use the gear icon at the top right to change the year or locations.</p>
+    <p class="muted noprint">Times are Friday sunset in each location's local time zone, rounded to the nearest minute. Use “Choose Year and Locations” at the top right to change the year or locations.</p>
 @endif
 </div>{{-- /.desk --}}
 
