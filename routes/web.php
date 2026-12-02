@@ -1,0 +1,40 @@
+<?php
+
+use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\CityController;
+use App\Http\Controllers\Admin\OfferingController;
+use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Controllers\BrandingController;
+use App\Http\Controllers\ScheduleController;
+use Illuminate\Support\Facades\Route;
+
+// Public (no login)
+Route::get('/', [ScheduleController::class, 'index'])->name('home');
+Route::get('/schedule', [ScheduleController::class, 'show'])->name('schedule');
+Route::get('/schedule.pdf', [ScheduleController::class, 'pdf'])->name('schedule.pdf');
+Route::get('/branding/logo', [BrandingController::class, 'logo'])->name('branding.logo');
+
+// Admin
+Route::prefix('admin')->group(function () {
+    Route::get('login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+
+    Route::middleware('auth')->group(function () {
+        Route::post('logout', [AuthController::class, 'logout'])->name('logout');
+
+        Route::get('offerings', [OfferingController::class, 'index'])->name('admin.offerings');
+        Route::post('offerings', [OfferingController::class, 'store'])->name('admin.offerings.store');
+        Route::post('offerings/bulk', [OfferingController::class, 'bulk'])->name('admin.offerings.bulk');
+        Route::put('offerings/{offering}', [OfferingController::class, 'update'])->name('admin.offerings.update');
+        Route::delete('offerings/{offering}', [OfferingController::class, 'destroy'])->name('admin.offerings.destroy');
+
+        Route::get('cities', [CityController::class, 'index'])->name('admin.cities');
+        Route::post('cities', [CityController::class, 'store'])->name('admin.cities.store');
+        Route::get('cities/lookup/{zip}', [CityController::class, 'lookup'])->name('admin.cities.lookup');
+        Route::put('cities/{city}', [CityController::class, 'update'])->name('admin.cities.update');
+        Route::delete('cities/{city}', [CityController::class, 'destroy'])->name('admin.cities.destroy');
+
+        Route::get('settings', [SettingsController::class, 'edit'])->name('admin.settings');
+        Route::put('settings', [SettingsController::class, 'update'])->name('admin.settings.update');
+    });
+});
