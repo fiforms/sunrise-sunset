@@ -87,7 +87,16 @@ class ScheduleController extends Controller
         }
         $result = $schedule;
 
-        $render = fn (?string $logo) => Pdf::loadView('schedule.pdf', ['schedule' => $result, 'logo' => $logo, 'shareUrl' => route('home').($request->getQueryString() ? '?'.$request->getQueryString() : '')])
+        // Built from config and whitelisted params only, never from the Host header or the raw query string.
+        $base = rtrim((string) config('app.url'), '/');
+        $shareHost = parse_url($base, PHP_URL_HOST) ?: 'localhost';
+        $params = array_filter(
+            array_map(fn ($k) => is_scalar($request->query($k)) ? (string) $request->query($k) : null, ['year' => 'year', 'cities' => 'cities', 'zip' => 'zip']),
+            fn ($v) => $v !== null && $v !== ''
+        );
+        $shareUrl = $base.'/'.($params ? '?'.http_build_query($params, '', '&', PHP_QUERY_RFC3986) : '');
+
+        $render = fn (?string $logo) => Pdf::loadView('schedule.pdf', ['schedule' => $result, 'logo' => $logo, 'shareUrl' => $shareUrl, 'shareHost' => $shareHost])
             ->setPaper('letter', 'landscape');
 
         try {

@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Route;
 // Public (no login)
 Route::get('/', [ScheduleController::class, 'index'])->name('home');
 Route::get('/schedule', [ScheduleController::class, 'legacy'])->name('schedule');
-Route::get('/schedule.pdf', [ScheduleController::class, 'pdf'])->name('schedule.pdf');
+Route::get('/schedule.pdf', [ScheduleController::class, 'pdf'])->middleware('throttle:20,1')->name('schedule.pdf');
 Route::get('/branding/logo', [BrandingController::class, 'logo'])->name('branding.logo');
 
 // Admin

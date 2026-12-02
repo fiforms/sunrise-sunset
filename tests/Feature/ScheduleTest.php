@@ -77,30 +77,30 @@ class ScheduleTest extends TestCase
 
         $this->assertSame(2, substr_count($html, 'class="btn big gold m-pdf"'));
         $this->assertStringContainsString('m-top-pdf', $html);
-        $this->assertStringContainsString('schedule.pdf?year=2027&amp;cities%5B0%5D=1', $html);
+        $this->assertStringContainsString('schedule.pdf?year=2027&amp;cities=1', $html);
     }
 
     public function test_phone_layout_includes_a_zip_location_and_selects_it(): void
     {
-        $html = $this->get('/?year=2027&zip[]=37205&label[]=Our+Church')->assertOk()->getContent();
+        $html = $this->get('/?year=2027&zip=37205:Our+Church')->assertOk()->getContent();
 
         $this->assertMatchesRegularExpression('/<option value="2"[^>]*selected>Our Church/', $html);
-        $this->assertStringContainsString('zip%5B0%5D=37205', $html); // PDF link for that location
+        $this->assertStringContainsString('zip=37205%3AOur%20Church', $html); // PDF link for that location
     }
 
     public function test_one_or_two_locations_put_the_whole_year_on_one_page(): void
     {
         $pages = fn (string $q) => preg_match_all('/\/Type\s*\/Page\b/', $this->get("/schedule.pdf?year=2027&$q")->getContent());
 
-        $this->get('/?year=2027&cities[]=1')->assertSee('class="twoup"', false);
-        $this->get('/?year=2027&cities[]=1&zip[]=37205')->assertSee('class="twoup"', false); // two columns
+        $this->get('/?year=2027&cities=1')->assertSee('class="twoup"', false);
+        $this->get('/?year=2027&cities=1&zip=37205')->assertSee('class="twoup"', false); // two columns
 
         // three columns: back to one half-year per page
-        $this->get('/?year=2027&cities[]=1&cities[]=2&zip[]=37205')->assertDontSee('class="twoup"', false);
+        $this->get('/?year=2027&cities=1,2&zip=37205')->assertDontSee('class="twoup"', false);
 
-        $this->assertSame(1, $pages('cities[]=1'));
-        $this->assertSame(1, $pages('cities[]=1&zip[]=37205'));
-        $this->assertSame(2, $pages('cities[]=1&cities[]=2&zip[]=37205'));
+        $this->assertSame(1, $pages('cities=1'));
+        $this->assertSame(1, $pages('cities=1&zip=37205'));
+        $this->assertSame(2, $pages('cities=1,2&zip=37205'));
     }
 
     public function test_options_panel_links_to_the_api(): void
@@ -114,7 +114,7 @@ class ScheduleTest extends TestCase
 
     public function test_old_schedule_urls_redirect_home(): void
     {
-        $this->get('/schedule?year=2027&cities[]=1')->assertRedirect('/?year=2027&cities%5B0%5D=1');
+        $this->get('/schedule?year=2027&cities=1')->assertRedirect('/?year=2027&cities=1');
     }
 
     public function test_home_page_lists_years_and_locations(): void
@@ -132,26 +132,26 @@ class ScheduleTest extends TestCase
 
     public function test_custom_zip_with_label_and_selected_cities(): void
     {
-        $this->get('/?year=2027&cities[]=1&zip[]=37205&label[]=Our+Church')
+        $this->get('/?year=2027&cities=1&zip=37205:Our+Church')
             ->assertOk()->assertSee('Charlotte')->assertSee('Our Church');
     }
 
     public function test_zip_without_label_uses_city_and_state(): void
     {
-        $this->get('/?year=2027&zip[]=37205')->assertOk()->assertSee('Nashville')->assertSee('TN');
+        $this->get('/?year=2027&zip=37205')->assertOk()->assertSee('Nashville')->assertSee('TN');
     }
 
     public function test_unknown_zip_and_unknown_year_are_rejected(): void
     {
         // The home page still renders, shows the problem and opens the options panel.
-        $this->get('/?year=2027&zip[]=00000')->assertOk()->assertSee('ZIP code 00000 was not found')->assertDontSee('class="sched-head"', false);
+        $this->get('/?year=2027&zip=00000')->assertOk()->assertSee('ZIP code 00000 was not found')->assertDontSee('class="sched-head"', false);
         $this->get('/?year=1999')->assertOk()->assertSee('no offering schedule for that year');
         $this->get('/schedule.pdf?year=1999')->assertRedirect('/');
     }
 
     public function test_pdf_download(): void
     {
-        $response = $this->get('/schedule.pdf?year=2027&zip[]=37205&label[]=Our+Church');
+        $response = $this->get('/schedule.pdf?year=2027&zip=37205:Our+Church');
 
         $response->assertOk();
         $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
@@ -204,7 +204,7 @@ class ScheduleTest extends TestCase
 
     public function test_api_accepts_repeated_zip_and_defaults_to_latest_year(): void
     {
-        $this->getJson('/api/schedule?zip[]=37205')->assertOk()->assertJsonPath('year', 2027)->assertJsonCount(2, 'offerings');
+        $this->getJson('/api/schedule?zip=37205')->assertOk()->assertJsonPath('year', 2027)->assertJsonCount(2, 'offerings');
         $this->getJson('/api/years')->assertOk()->assertExactJson(['years' => [2027]]);
     }
 
