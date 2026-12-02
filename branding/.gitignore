@@ -1,0 +1,7 @@
+# Ignore branding image assets
+*.svg
+*.png
+*.jpg
+*.SVG
+*.PNG
+*.JPG
