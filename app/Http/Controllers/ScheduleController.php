@@ -86,7 +86,7 @@ class ScheduleController extends Controller
         }
         $result = $schedule;
 
-        $render = fn (?string $logo) => Pdf::loadView('schedule.pdf', ['schedule' => $result, 'logo' => $logo])
+        $render = fn (?string $logo) => Pdf::loadView('schedule.pdf', ['schedule' => $result, 'logo' => $logo, 'shareUrl' => route('home').($request->getQueryString() ? '?'.$request->getQueryString() : '')])
             ->setPaper('letter', 'landscape');
 
         try {
