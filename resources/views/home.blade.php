@@ -77,6 +77,8 @@
     .m-row .d { text-align: right; font-weight: 700; color: #5f6c7b; font-size: 1.1rem; }
     .m-row .n { font-size: 1.05rem; line-height: 1.3; }
     .m-row .tm { font-weight: 800; font-size: 1.35rem; color: #2F557F; font-variant-numeric: tabular-nums; }
+    .m-top-pdf { margin: .9rem 0 0; }
+    .m-top-pdf .btn { display: block; text-align: center; }
     .m-actions { margin: 1.5rem 0 1rem; display: grid; gap: .7rem; }
     .m-actions .btn { text-align: center; }
     .mob details { background: #fff; border: 1px solid #dde3ea; border-radius: 10px; padding: .8rem 1rem; margin-bottom: 1rem; }
@@ -214,6 +216,8 @@
         <div class="sub">{{ str_replace('{year}', $selectedYear, \App\Models\Setting::get('schedule_title')) }}</div>
     </div>
 
+    <p class="m-top-pdf"><a class="btn big gold m-pdf" target="_blank" rel="noopener" href="{{ $pdfs[$mobileDefault] ?? '#' }}">View/Print PDF</a></p>
+
     <div class="m-list sel-{{ $mobileDefault }}" id="m-list">
         @foreach ($mobile['months'] as $month)
             <h2 class="m-month">{{ $month['name'] }}</h2>
@@ -231,7 +235,7 @@
     <p class="muted" style="margin-top:1rem">Times are Friday sunset (the day before the Sabbath date shown), in the location's local time zone.</p>
 
     <div class="m-actions">
-        <a class="btn big gold" id="m-pdf" target="_blank" rel="noopener" href="{{ $pdfs[$mobileDefault] ?? '#' }}">View/Print PDF</a>
+        <a class="btn big gold m-pdf" target="_blank" rel="noopener" href="{{ $pdfs[$mobileDefault] ?? '#' }}">View/Print PDF</a>
     </div>
 
 </div>
@@ -244,11 +248,11 @@
 (() => {
     const sel = document.getElementById('m-city');
     if (!sel) return;
-    const list = document.getElementById('m-list'), pdf = document.getElementById('m-pdf');
+    const list = document.getElementById('m-list'), pdfs = document.querySelectorAll('.m-pdf');
     const apply = () => {
         const o = sel.options[sel.selectedIndex];
         list.className = 'm-list sel-' + o.value;
-        if (pdf && o.dataset.pdf) pdf.href = o.dataset.pdf;
+        if (o.dataset.pdf) pdfs.forEach(a => a.href = o.dataset.pdf);
     };
     try {
         const saved = localStorage.getItem('sunset.loc');

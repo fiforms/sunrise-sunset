@@ -71,6 +71,15 @@ class ScheduleTest extends TestCase
         $this->assertStringContainsString('id="m-year"', $html);
     }
 
+    public function test_phone_layout_has_pdf_buttons_at_top_and_bottom_for_the_selected_location(): void
+    {
+        $html = $this->get('/')->assertOk()->getContent();
+
+        $this->assertSame(2, substr_count($html, 'class="btn big gold m-pdf"'));
+        $this->assertStringContainsString('m-top-pdf', $html);
+        $this->assertStringContainsString('schedule.pdf?year=2027&amp;cities%5B0%5D=1', $html);
+    }
+
     public function test_phone_layout_includes_a_zip_location_and_selects_it(): void
     {
         $html = $this->get('/?year=2027&zip[]=37205&label[]=Our+Church')->assertOk()->getContent();
