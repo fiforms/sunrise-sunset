@@ -25,7 +25,7 @@ class ScheduleTest extends TestCase
 
     public function test_home_page_lists_years_and_locations(): void
     {
-        $this->get('/')->assertOk()->assertSee('2027')->assertSee('Charlotte, NC')->assertSee('Raleigh, NC');
+        $this->get('/')->assertOk()->assertSee('2027')->assertSee('Charlotte')->assertSee('Raleigh')->assertSee('name="cities[]"', false);
     }
 
     public function test_schedule_uses_default_cities_and_friday_sunset(): void
