@@ -66,7 +66,8 @@ class ScheduleController extends Controller
             'query' => $request->query(),
             'selectedYear' => $selectedYear,
             'yearChosen' => $years->contains((int) $request->query('year')),
-            'selectedCities' => $cityIds ?? $cities->where('is_default', true)->pluck('id')->all(),
+            // ZIP codes without a cities list means "only those ZIP codes" (matches what resolve() shows).
+            'selectedCities' => $cityIds ?? (ShareQuery::custom($request) ? [] : $cities->where('is_default', true)->pluck('id')->all()),
             'zipRows' => ShareQuery::custom($request) ?: [['zip' => '', 'label' => '']],
             'openOptions' => $schedule === null,
         ])->withErrors($errors);
