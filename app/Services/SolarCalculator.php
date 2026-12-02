@@ -7,12 +7,14 @@ use DateTimeInterface;
 use DateTimeZone;
 
 /**
- * Medium-precision sunrise/sunset calculation (about +/-10-15 seconds, 1980-2050).
+ * Medium-precision sunrise/sunset calculation (typically within ~15 seconds of NOAA/USNO values, 1980-2050).
  *
  * This is a PHP port of reference/sunrise_sunset.js (which matches the VBA version).
  * Latitude is north-positive, longitude is east-positive, and the horizon altitude is
- * -0.833 degrees. Only the calendar date of the input is used; the sun is always
- * evaluated at 12:00 UT of that date.
+ * -0.833 degrees. Only the calendar date of the input is used. The sun's position is first
+ * evaluated at 12:00 UT, then re-evaluated at the sunrise/sunset time that produced (three
+ * passes), because declination and the equation of time drift enough over 10+ hours to shift
+ * spring/fall times by up to a minute. The reference JS/VBA skip this refinement.
  */
 class SolarCalculator
 {
@@ -29,7 +31,41 @@ class SolarCalculator
         $day = (int) $date->format('j');
 
         $jd = $this->julianDay($year, $month, $day);
-        $jc = (($jd + $this->deltaT($year) / 86400) - 2451545.0) / 36525.0;
+        $midnight = (new DateTimeImmutable(sprintf('%04d-%02d-%02d 00:00:00', $year, $month, $day), new DateTimeZone('UTC')))
+            ->getTimestamp();
+
+        $rise = $set = 12.0;
+        for ($i = 0; $i < 3; $i++) {
+            $r = $this->solve($jd, $year, $lat, $lon, $rise, $set);
+            if ($r === null) {
+                return ['sunrise' => null, 'sunset' => null];
+            }
+            [$rise, $set] = $r;
+        }
+
+        return [
+            'sunrise' => $this->fromUtcHours($midnight, $rise),
+            'sunset' => $this->fromUtcHours($midnight, $set),
+        ];
+    }
+
+    /**
+     * One pass: sunrise and sunset (UTC hours of the day) with the sun evaluated at the given
+     * UTC hours for each event. Null when the sun does not rise/set.
+     *
+     * @return array{0: float, 1: float}|null
+     */
+    private function solve(float $jd, int $year, float $lat, float $lon, float $riseAt, float $setAt): ?array
+    {
+        $rise = $this->eventHours($jd, $year, $lat, $lon, $riseAt, -1);
+        $set = $this->eventHours($jd, $year, $lat, $lon, $setAt, 1);
+
+        return $rise === null || $set === null ? null : [$rise, $set];
+    }
+
+    private function eventHours(float $jd, int $year, float $lat, float $lon, float $atUtcHour, int $sign): ?float
+    {
+        $jc = (($jd + ($atUtcHour - 12) / 24 + $this->deltaT($year) / 86400) - 2451545.0) / 36525.0;
 
         $l0 = fmod(280.46646 + $jc * (36000.76983 + $jc * 0.0003032), 360);
         $m = 357.52911 + $jc * (35999.05029 - 0.0001537 * $jc);
@@ -57,19 +93,13 @@ class SolarCalculator
             / (cos($phi) * cos($delta));
 
         if (! is_finite($x) || $x < -1 || $x > 1) {
-            return ['sunrise' => null, 'sunset' => null];
+            return null;
         }
 
         $hHours = rad2deg(acos($x)) / 15;
         $solarNoonUtc = 12 - $lon / 15 - $eot / 60;
 
-        $midnight = (new DateTimeImmutable(sprintf('%04d-%02d-%02d 00:00:00', $year, $month, $day), new DateTimeZone('UTC')))
-            ->getTimestamp();
-
-        return [
-            'sunrise' => $this->fromUtcHours($midnight, $solarNoonUtc - $hHours),
-            'sunset' => $this->fromUtcHours($midnight, $solarNoonUtc + $hHours),
-        ];
+        return $solarNoonUtc + $sign * $hHours;
     }
 
     /**

@@ -36,8 +36,9 @@ class SolarCalculatorTest extends TestCase
             }
         }
 
-        // Exact agreement is limited only by the unknown coordinates used in Excel.
-        $this->assertGreaterThan(0.88, $exact / $total);
+        // The Excel schedule evaluated the sun at 12:00 UT (up to ~1 minute late in spring/fall);
+        // we iterate to the actual sunset time, so exact agreement is only expected most of the time.
+        $this->assertGreaterThan(0.5, $exact / $total);
     }
 
     public function test_returns_null_during_polar_day_and_night(): void
