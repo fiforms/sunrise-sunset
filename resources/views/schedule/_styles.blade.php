@@ -10,7 +10,8 @@ table.sched { width: 100%; border-collapse: collapse; font-size: 9pt; }
 table.sched th { color: #2F557F; font-weight: bold; font-size: 7.5pt; text-align: center; padding: 2px 3px; border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; line-height: 1.5; }
 table.sched th.title { font-size: 13pt; font-weight: bold; text-align: left; padding-left: 6px; vertical-align: bottom; }
 table.sched td { padding: 2.6px 3px; text-align: center; }
-table.sched td.mo { text-align: right; width: 13%; padding-right: 6px; white-space: nowrap; }
+table.sched td.mo { text-align: left; width: 10%; padding-left: 6px; white-space: nowrap; }
+table.sched td.day { text-align: right; width: 3%; padding-right: 6px; }
 table.sched td.mo b { font-size: 8.5pt; font-weight: bold; color: #2F557F; }
 table.sched td.name { text-align: left; width: 20%; }
 table.sched tr.first td { border-top: 1.5px solid #000; }
