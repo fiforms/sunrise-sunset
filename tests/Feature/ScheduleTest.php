@@ -183,6 +183,17 @@ class ScheduleTest extends TestCase
         $this->assertStringStartsWith('%PDF', $response->getContent());
     }
 
+    public function test_api_zip_lookup_returns_place_and_coordinates(): void
+    {
+        ZipCode::create(['zip' => '28202', 'city' => 'Charlotte', 'state' => 'NC', 'county' => 'Mecklenburg', 'latitude' => 35.229, 'longitude' => -80.8419, 'timezone' => 'America/New_York']);
+
+        $this->getJson('/api/zip/28202')->assertOk()->assertJson([
+            'zip' => '28202', 'city' => 'Charlotte', 'state' => 'NC',
+            'latitude' => 35.229, 'longitude' => -80.8419, 'timezone' => 'America/New_York',
+        ]);
+        $this->getJson('/api/zip/99999')->assertNotFound();
+    }
+
     public function test_api_returns_sunsets_for_zip_codes(): void
     {
         ZipCode::create(['zip' => '28202', 'city' => 'Charlotte', 'state' => 'NC', 'county' => 'Mecklenburg', 'latitude' => 35.229, 'longitude' => -80.8419, 'timezone' => 'America/New_York']);

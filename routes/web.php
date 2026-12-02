@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [ScheduleController::class, 'index'])->name('home');
 Route::get('/schedule', [ScheduleController::class, 'legacy'])->name('schedule');
 Route::get('/schedule.pdf', [ScheduleController::class, 'pdf'])->middleware('throttle:20,1')->name('schedule.pdf');
+Route::view('/calculator', 'calculator')->name('calculator');
+Route::get('/reference/sunrise_sunset.js', fn () => response()->file(base_path('reference/sunrise_sunset.js'), ['Content-Type' => 'text/javascript; charset=utf-8']))->name('reference.js');
+Route::get('/reference/sunrise_sunset.vba', fn () => response()->file(base_path('reference/sunrise_sunset.vba'), ['Content-Type' => 'text/plain; charset=utf-8']))->name('reference.vba');
 Route::get('/branding/logo', [BrandingController::class, 'logo'])->name('branding.logo');
 
 // Admin

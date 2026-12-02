@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\ZipCode;
 use App\Services\ScheduleBuilder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,6 +18,17 @@ class ScheduleApiController extends Controller
     public function years(): JsonResponse
     {
         return response()->json(['years' => $this->builder->availableYears()->all()]);
+    }
+
+    /** GET /api/zip/28202 — town name, coordinates and time zone for a ZIP code. */
+    public function zip(string $zip): JsonResponse
+    {
+        $row = ZipCode::query()->find(substr(preg_replace('/\D/', '', $zip), 0, 5));
+        if (! $row) {
+            return response()->json(['message' => 'ZIP code not found.'], 404);
+        }
+
+        return response()->json(['zip' => $row->zip] + $row->only(['city', 'state', 'latitude', 'longitude', 'timezone']));
     }
 
     /**

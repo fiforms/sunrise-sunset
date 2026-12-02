@@ -1,6 +1,22 @@
+/*
+ * Sunrise/Sunset calculation
+ * Copyright (c) 2026 Daniel McFeeters
+ * Released under the MIT License: https://opensource.org/licenses/MIT
+ * Source and latest version: https://github.com/fiforms/sunrise-sunset
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this
+ * software and associated documentation files (the "Software"), to deal in the Software
+ * without restriction, including without limitation the rights to use, copy, modify, merge,
+ * publish, distribute, sublicense, and/or sell copies of the Software, provided that the
+ * above copyright notice and this permission notice are included in all copies or
+ * substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY
+ * OF ANY KIND; see the LICENSE file in the repository for the full text.
+ */
 //
 // Medium-Precision Solar Position (Sunrise/Sunset)
 // Accuracy: ±10–15 seconds, 1980–2050
+// Sun position is re-evaluated at the event time (3 passes), matching the PHP
+// SolarCalculator and the VBA version.
 // Longitude: positive east
 // Horizon altitude (geometric): –0.833°
 // No refraction, no elevation
@@ -27,8 +43,8 @@ function deltaT(year) {
 function julianDay(date) {
     const y = date.getUTCFullYear();
     const m = date.getUTCMonth() + 1;
-    // Calendar day only (UTC date); time of day is deliberately ignored so the
-    // sun is always evaluated at 12:00 UT, matching the VBA version.
+    // Calendar day only (UTC date); time of day is deliberately ignored.
+    // This is the Julian day number at 12:00 UT; solarTimes() offsets from it.
     const D = date.getUTCDate();
 
     const a = Math.floor((14 - m) / 12);
@@ -130,57 +146,66 @@ function hourAngle(latDeg, decDeg) {
 // -----------------------------------------------------------
 // 5. Core sunrise/sunset computation
 // -----------------------------------------------------------
-function solarTimes(date, lat, lon) {
-    // Step 1: Julian day (UT)
-    const JD = julianDay(date);
-
-    // Step 2: ΔT → TT centuries
-    const dt = deltaT(date.getUTCFullYear());
-    const JC = julianCenturiesTT(JD, dt);
+// Sun's declination and equation of time at a given UTC hour of the day.
+function sunState(JD, year, utcHour) {
+    // Step 2: ΔT → TT centuries, at the requested instant
+    const JC = julianCenturiesTT(JD + (utcHour - 12) / 24, deltaT(year));
 
     // Step 3: Solar coordinates
     const L0 = (280.46646 + JC*(36000.76983 + JC*0.0003032)) % 360;
     const M = solarMeanAnomaly(JC);
     const C = solarEquationOfCenter(M);
-    const trueLon = L0 + C;
 
     // Apparent longitude
     const lambda = solarApparentLongitude(JC, L0, C);
 
     // Obliquity including nutation
-    const eps0 = meanObliquity(JC);
-    const deps = nutationObliquity(JC) / 3600;
-    const eps = eps0 + deps;
-
-    // Declination
-    const decl = solarDeclination(eps, lambda);
-
-    // Equation of time (minutes)
-    const E = equationOfTime(eps, L0, lambda, M);
-
-    // Hour angle
-    const H = hourAngle(lat, decl);
-    if (H === null) {
-        return { sunriseUTC: null, sunsetUTC: null, declination: decl, equationOfTimeMinutes: E };
-    }
-    const H_hours = toDegrees(H) / 15;
-
-    // Positive-east longitude
-    const lonHours = lon / 15;
-
-    // Solar noon (UTC hours)
-    const solarNoonUTC = 12 - lonHours - E/60;
-
-    // Sunrise / Sunset (UTC hours)
-    const sunriseUTC = solarNoonUTC - H_hours;
-    const sunsetUTC  = solarNoonUTC + H_hours;
-
+    const eps = meanObliquity(JC) + nutationObliquity(JC) / 3600;
 
     return {
-        sunriseUTC,
-        sunsetUTC,
-        declination: decl,
-        equationOfTimeMinutes: E
+        decl: solarDeclination(eps, lambda),
+        E: equationOfTime(eps, L0, lambda, M)   // minutes
+    };
+}
+
+// One event (sign -1 = sunrise, +1 = sunset) in UTC hours, with the sun
+// evaluated at atUTC. Null when the sun does not reach the horizon altitude.
+function eventUTC(JD, year, lat, lon, atUTC, sign) {
+    const s = sunState(JD, year, atUTC);
+    const H = hourAngle(lat, s.decl);
+    if (H === null) return null;
+
+    // Solar noon (UTC hours), positive-east longitude
+    const solarNoonUTC = 12 - lon / 15 - s.E / 60;
+    return { hours: solarNoonUTC + sign * toDegrees(H) / 15, state: s };
+}
+
+function solarTimes(date, lat, lon) {
+    // Step 1: Julian day (UT)
+    const JD = julianDay(date);
+    const year = date.getUTCFullYear();
+
+    // The sun is first evaluated at 12:00 UT, then re-evaluated at the
+    // sunrise/sunset time that produced (three passes). Declination and the
+    // equation of time drift enough over 10+ hours to shift spring/fall
+    // times by up to a minute.
+    let rise = 12, set = 12, state = null;
+    for (let i = 0; i < 3; i++) {
+        const r = eventUTC(JD, year, lat, lon, rise, -1);
+        const s = eventUTC(JD, year, lat, lon, set, 1);
+        if (r === null || s === null) {
+            return { sunriseUTC: null, sunsetUTC: null, declination: null, equationOfTimeMinutes: null };
+        }
+        rise = r.hours;
+        set = s.hours;
+        state = s.state;
+    }
+
+    return {
+        sunriseUTC: rise,
+        sunsetUTC: set,
+        declination: state.decl,
+        equationOfTimeMinutes: state.E
     };
 }
 

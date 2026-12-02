@@ -43,7 +43,9 @@
         .checks label { font-weight: 400; margin: 0; display: flex; gap: .4rem; align-items: center; }
         .zip-row { display: grid; grid-template-columns: 140px 1fr; gap: .5rem; margin-bottom: .4rem; }
         .scroll { overflow-x: auto; }
-        @media print { header.site, .noprint { display: none !important; } body { background: #fff; } .card { border: 0; padding: 0; } }
+        footer.site { max-width: 1100px; margin: 2rem auto 1.5rem; padding: 0 1rem; text-align: center; }
+        footer.site a { color: #2f4f7f; }
+        @media print { header.site, footer.site, .noprint { display: none !important; } body { background: #fff; } .card { border: 0; padding: 0; } }
     </style>
     @stack('head')
 </head>
@@ -72,6 +74,9 @@
     @endif
     @yield('content')
 </main>
+<footer class="site muted noprint">
+    Sunrise-Sunset is free software. View the source on <a href="https://github.com/fiforms/sunrise-sunset" target="_blank" rel="noopener">GitHub</a>.
+</footer>
 @stack('scripts')
 </body>
 </html>

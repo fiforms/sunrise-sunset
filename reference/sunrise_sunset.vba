@@ -1,6 +1,21 @@
 Rem Attribute VBA_ModuleType=VBAModule
 Option VBASupport 1
 
+' ------------------------------------------------------------
+' Sunrise/Sunset calculation
+' Copyright (c) 2026 Daniel McFeeters
+' Released under the MIT License: https://opensource.org/licenses/MIT
+' Source and latest version: https://github.com/fiforms/sunrise-sunset
+'
+' Permission is hereby granted, free of charge, to any person obtaining a copy of this
+' software and associated documentation files (the "Software"), to deal in the Software
+' without restriction, including without limitation the rights to use, copy, modify, merge,
+' publish, distribute, sublicense, and/or sell copies of the Software, provided that the
+' above copyright notice and this permission notice are included in all copies or
+' substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY
+' OF ANY KIND; see the LICENSE file in the repository for the full text.
+' ------------------------------------------------------------
+
 ' ============================================================
 ' Medium-Precision Solar Sunrise/Sunset for Excel (UTC)
 ' Accuracy: ±10–15 seconds for 1980–2050
@@ -164,37 +179,30 @@ End Function
 ' --------------------------
 ' Core calculation
 ' --------------------------
-Private Sub SolarTimes(d As Date, lat As Double, lon As Double, _
-                       ByRef SunriseUTC As Double, ByRef SunsetUTC As Double, ByRef DebugInfo As String)
+' One event (Sign = -1 sunrise, +1 sunset) in UTC hours of the day, with the
+' sun evaluated at AtUTC (UTC hours). Also returns the intermediate values
+' as a string for the debug helpers.
+Private Function EventUTC(JD As Double, yr As Double, lat As Double, lon As Double, _
+                          AtUTC As Double, Sign As Double, ByRef DebugInfo As String) As Double
 
-    Dim JD As Double, dt As Double, JC As Double
-    Dim L0 As Double, m As Double, C As Double
-    Dim lambda As Double, eps0 As Double, eps As Double
+    Dim JC As Double
+    Dim L0 As Double, m As Double, M_raw As Double, C As Double
+    Dim lambda As Double, eps As Double
     Dim decl As Double, E As Double
     Dim H As Double, Hhours As Double
     Dim solarNoonUTC As Double
 
-    JD = JulianDate(d)
-    dt = DeltaT(year(d))
-    JC = JulianCenturiesTT(JD, dt)
+    JC = JulianCenturiesTT(JD + (AtUTC - 12#) / 24#, DeltaT(yr))
 
     L0 = Mod360(280.46646 + JC * (36000.76983 + 0.0003032 * JC))
-    
-    Dim M_raw As Double
+
     M_raw = SolarMeanAnomaly(JC)
-    
     C = SolarEquationOfCenter(M_raw)
-    
     m = Mod360(M_raw)
 
     lambda = SolarApparentLongitude(JC, L0, C)
 
-    eps0 = MeanObliquity(JC)
-    'eps = eps0   ' JS adds only nutationObliquity/3600, but JS final code uses eps0+deps.
-                 ' For Option A match, deps = nutationObliquity/3600.
-                 ' If you want *full match* to JS, uncomment next line:
-
-    eps = eps0 + (NutationObliquity_JS(JC) / 3600#)
+    eps = MeanObliquity(JC) + (NutationObliquity_JS(JC) / 3600#)
 
     decl = SolarDeclination(eps, lambda)
     E = EquationOfTime(eps, L0, lambda, m)
@@ -204,11 +212,9 @@ Private Sub SolarTimes(d As Date, lat As Double, lon As Double, _
 
     solarNoonUTC = 12# - (lon / 15#) - (E / 60#)
 
+    EventUTC = solarNoonUTC + Sign * Hhours
 
-    SunriseUTC = solarNoonUTC - Hhours
-    SunsetUTC = solarNoonUTC + Hhours
-   
-     DebugInfo = _
+    DebugInfo = _
         "L0=" & L0 & _
         " M=" & m & _
         " C=" & C & _
@@ -218,7 +224,30 @@ Private Sub SolarTimes(d As Date, lat As Double, lon As Double, _
         " EOT=" & E & _
         " H=" & H & _
         " solarNoonUTC=" & solarNoonUTC & _
-        " sunsetUTC=" & solarNoonUTC + Hhours
+        " eventUTC=" & EventUTC
+End Function
+
+' The sun is first evaluated at 12:00 UT, then re-evaluated at the
+' sunrise/sunset time that produced (three passes). Declination and the
+' equation of time drift enough over 10+ hours to shift spring/fall times
+' by up to a minute. Matches the PHP SolarCalculator and the JS version.
+Private Sub SolarTimes(d As Date, lat As Double, lon As Double, _
+                       ByRef SunriseUTC As Double, ByRef SunsetUTC As Double, ByRef DebugInfo As String)
+
+    Dim JD As Double, yr As Double
+    Dim i As Long
+    Dim dbgRise As String
+
+    JD = JulianDate(d)
+    yr = year(d)
+
+    SunriseUTC = 12#
+    SunsetUTC = 12#
+
+    For i = 1 To 3
+        SunriseUTC = EventUTC(JD, yr, lat, lon, SunriseUTC, -1#, dbgRise)
+        SunsetUTC = EventUTC(JD, yr, lat, lon, SunsetUTC, 1#, DebugInfo)
+    Next i
 End Sub
 
 Private Function Mod360(x As Double) As Double
@@ -274,7 +303,7 @@ Public Function DebugCore(d As Date) As String
    
     JD = JulianDate(d)
     dt = DeltaT(year(d))
-    JC = JulianCenturiesTT(JD, dt)
+    JC = JulianCenturiesTT(JD, dt)   ' at 12:00 UT; SolarTimes re-evaluates at the event time
 
     DebugCore = _
         "JD=" & JD & _
@@ -330,7 +359,7 @@ Function RoundedTime(ByVal t As Date) As Date
     secs = Hour(t) * 3600# + Minute(t) * 60# + Second(t)
    
     ' round to nearest minute
-    secs = ((secs + 20) \ 60) * 60   'integer division
+    secs = ((secs + 30) \ 60) * 60   'integer division; 30 s rounds up (nearest minute)
    
     ' rebuild rounded time
     rounded = TimeSerial(secs \ 3600, (secs Mod 3600) \ 60, 0)

@@ -105,9 +105,6 @@ class SolarCalculator
     /**
      * Sunset on $date as a local-time instant (in $timezone) rounded to the nearest
      * minute (30 seconds rounds up). Returns null when the sun does not set.
-     *
-     * Note the VBA helper RoundedTime adds only 20 seconds before truncating, which
-     * rounds up from :40.
      */
     public function sunsetLocal(DateTimeInterface $date, float $lat, float $lon, string $timezone): ?DateTimeImmutable
     {

@@ -102,7 +102,6 @@ adjustments). The PHP and JavaScript versions agree to the millisecond. Details:
 
 - The sunset is computed for the Friday before each listed Sabbath, converted to the location's local
   time (daylight saving is handled by the IANA time zone) and **rounded to the nearest minute**.
-  (The VBA helper `RoundedTime` adds 20 seconds before truncating instead, i.e. rounds up from :40.)
 - Polar day/night (no sunset) shows `—`.
 - Checked against the 2027 Excel schedule: all 468 values are within one minute, and about 90% match
   exactly using approximate city-centre coordinates. The exact coordinates used in Excel are unknown;

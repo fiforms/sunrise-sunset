@@ -34,7 +34,8 @@
     .api-links code { font-size: .95em; }
     #toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translate(-50%, 1rem); background: #1f2933; color: #fff; padding: .7rem 1.2rem; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.3); opacity: 0; pointer-events: none; transition: all .2s; z-index: 50; }
     #toast.show { opacity: 1; transform: translate(-50%, 0); }
-    header.site nav #share { margin-right: .5rem; background: none; cursor: pointer; color: inherit; font: inherit; }
+    header.site nav #calc-link { margin-right: .5rem; }
+    header.site nav #share { margin-right: 0; background: none; cursor: pointer; color: inherit; font: inherit; }
     .toolbar { display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: 1rem; }
     @media (max-width: 600px) { .zip-row { grid-template-columns: 1fr 2.2rem; } .zip-row input:nth-child(2) { grid-column: 1 / 2; } }
 
@@ -95,6 +96,7 @@
 
 @section('header-tools')
     <button type="button" class="gear" id="share" title="Copy a link to this schedule" aria-label="Share: copy link to this schedule">&#x1F517; Share</button>
+    <a class="gear" id="calc-link" href="{{ route('calculator') }}" title="Calculate sunrise and sunset for any date and place">&#x1F305; Calculator</a>
     <button type="button" class="gear" id="gear" aria-controls="options" aria-expanded="{{ $openOptions ? 'true' : 'false' }}">Choose Year and Locations</button>
 @endsection
 
@@ -156,6 +158,10 @@
             · <a href="{{ url('/api/schedule') }}?year={{ $selectedYear }}&amp;zip={{ $apiExampleZip }}">/api/schedule?year={{ $selectedYear }}&amp;zip={{ $apiExampleZip }}</a>
         @endif
         <span> (use <code>zip=</code> with one or more comma-separated ZIP codes)</span>
+        <br>Or calculate sunset yourself, with no server calls:
+        <a href="{{ route('calculator') }}">in-browser calculator</a> ·
+        <a href="{{ route('reference.js') }}">JavaScript</a> ·
+        <a href="{{ route('reference.vba') }}">Excel VBA</a>
     </p>
 </form>
 @endif
@@ -200,6 +206,10 @@
             @if ($apiExampleZip)
                 · <a href="{{ url('/api/schedule') }}?year={{ $selectedYear }}&amp;zip={{ $apiExampleZip }}">/api/schedule?year={{ $selectedYear }}&amp;zip={{ $apiExampleZip }}</a>
             @endif
+            <br>Or calculate sunset yourself:
+            <a href="{{ route('calculator') }}">calculator</a> ·
+            <a href="{{ route('reference.js') }}">JS</a> ·
+            <a href="{{ route('reference.vba') }}">VBA</a>
         </p>
     </form>
 
