@@ -9,36 +9,49 @@ use App\Support\Branding;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\MessageBag;
 
 class ScheduleController extends Controller
 {
     public function __construct(private ScheduleBuilder $builder) {}
 
-    public function index()
+    /** Home page: the schedule (defaults, or whatever the query string selects) plus the options panel. */
+    public function index(Request $request)
     {
+        $years = $this->builder->availableYears();
+        $cities = City::query()->orderBy('sort_order')->orderBy('name')->get();
+
+        [$schedule, $errors] = $years->isEmpty() ? [null, new MessageBag] : $this->resolve($request);
+
+        $zips = array_values((array) $request->query('zip', ['']));
+        $labels = array_values((array) $request->query('label', []));
+
         return view('home', [
-            'years' => $this->builder->availableYears(),
-            'cities' => City::query()->orderBy('sort_order')->orderBy('name')->get(),
+            'years' => $years,
+            'cities' => $cities,
             'zipsLoaded' => ZipCode::query()->exists(),
-        ]);
+            'schedule' => $schedule,
+            'query' => $request->query(),
+            'selectedYear' => (int) ($request->query('year') && $years->contains((int) $request->query('year')) ? $request->query('year') : $years->last()),
+            'selectedCities' => $request->has('cities') ? array_map('intval', (array) $request->query('cities')) : $cities->where('is_default', true)->pluck('id')->all(),
+            'zipRows' => array_map(fn ($z, $i) => ['zip' => (string) $z, 'label' => (string) ($labels[$i] ?? '')], $zips ?: [''], array_keys($zips ?: [''])),
+            'openOptions' => $schedule === null,
+        ])->withErrors($errors);
     }
 
-    public function show(Request $request)
+    /** Old shareable URLs (/schedule?...) now live on the home page. */
+    public function legacy(Request $request)
     {
-        $result = $this->resolve($request);
-        if (! is_array($result)) {
-            return $result;
-        }
-
-        return view('schedule.show', ['schedule' => $result, 'query' => $request->query()]);
+        return redirect()->route('home', $request->query(), 301);
     }
 
     public function pdf(Request $request)
     {
-        $result = $this->resolve($request);
-        if (! is_array($result)) {
-            return $result;
+        [$schedule, $errors] = $this->resolve($request);
+        if ($schedule === null) {
+            return redirect()->route('home')->withErrors($errors);
         }
+        $result = $schedule;
 
         $render = fn (?string $logo) => Pdf::loadView('schedule.pdf', ['schedule' => $result, 'logo' => $logo])
             ->setPaper('letter', 'landscape');
@@ -58,7 +71,7 @@ class ScheduleController extends Controller
         ]);
     }
 
-    /** @return array|\Illuminate\Http\RedirectResponse */
+    /** @return array{0: ?array, 1: MessageBag} the schedule (or null) and any validation errors */
     private function resolve(Request $request)
     {
         $years = $this->builder->availableYears()->all();
@@ -90,7 +103,7 @@ class ScheduleController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return redirect()->route('home')->withErrors($validator)->withInput();
+            return [null, $validator->errors()];
         }
 
         $data = $validator->validated();
@@ -104,9 +117,9 @@ class ScheduleController extends Controller
             ->orderBy('sort_order')->orderBy('name')->get();
 
         if ($cities->isEmpty() && empty($custom)) {
-            return redirect()->route('home')->withErrors(['cities' => 'Choose at least one location or enter a ZIP code.'])->withInput();
+            return [null, new MessageBag(['cities' => ['Choose at least one location or enter a ZIP code.']])];
         }
 
-        return $this->builder->build((int) $data['year'], $cities, $custom);
+        return [$this->builder->build((int) $data['year'], $cities, $custom), new MessageBag];
     }
 }

@@ -1,10 +1,8 @@
 @extends('layouts.app')
+@section('title', $schedule['title'] ?? 'Sabbath Offering & Sunset Schedule')
 @push('head')
 <style>
-    .hero { background: linear-gradient(135deg, #2f4f7f 0%, #3f6ba3 100%); color: #fff; border-radius: 14px; padding: 2rem 2rem 1.75rem; margin-bottom: 1.25rem; display: flex; gap: 1.5rem; align-items: center; box-shadow: 0 6px 18px rgba(47,79,127,.25); }
-    .hero img { height: 84px; width: auto; background: #fff; border-radius: 10px; padding: 6px; flex: 0 0 auto; }
-    .hero h1 { color: #fff; font-size: 1.85rem; line-height: 1.2; margin: 0 0 .35rem; }
-    .hero p { margin: 0; opacity: .92; font-size: 1.05rem; }
+    @include('schedule._styles')
     .step { display: flex; align-items: baseline; gap: .6rem; margin: 0 0 .85rem; }
     .step .n { flex: 0 0 auto; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: #2f4f7f; color: #fff; font-weight: 700; font-size: .9rem; display: inline-flex; align-items: center; justify-content: center; }
     .step h2 { margin: 0; font-size: 1.15rem; }
@@ -26,31 +24,32 @@
     .zip-row { grid-template-columns: 150px 1fr 2.2rem; align-items: center; }
     .zip-row .rm { border: 0; background: none; color: #b42318; font-size: 1.4rem; line-height: 1; cursor: pointer; }
     .actions { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
-    .btn.big { padding: .8rem 1.5rem; font-size: 1.05rem; border-radius: 8px; font-weight: 600; }
-    .btn.big.primary { background: #2f4f7f; box-shadow: 0 3px 8px rgba(47,79,127,.3); }
+    .btn.big { padding: .7rem 1.4rem; font-size: 1rem; border-radius: 8px; font-weight: 600; }
     .btn.big.gold { background: #f2b705; border-color: #f2b705; color: #1f2933; }
     .card.section { padding: 1.4rem 1.5rem; border-radius: 12px; }
-    @media (max-width: 600px) { .hero { flex-direction: column; align-items: flex-start; padding: 1.4rem; } .zip-row { grid-template-columns: 1fr 2.2rem; } .zip-row input:nth-child(2) { grid-column: 1 / 2; } }
+    #options[hidden] { display: none; }
+    #options { border-top: 4px solid #2f4f7f; }
+    .toolbar { display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    @media (max-width: 600px) { .zip-row { grid-template-columns: 1fr 2.2rem; } .zip-row input:nth-child(2) { grid-column: 1 / 2; } }
 </style>
 @endpush
-@section('content')
-<section class="hero">
-    @if (\App\Support\Branding::logo())<img src="{{ route('branding.logo') }}" alt="">@endif
-    <div>
-        <h1>Friday Sunset &amp; Sabbath Offering Schedule</h1>
-        <p>Pick a year and your locations, then view the schedule or download it as a PDF.</p>
-    </div>
-</section>
 
+@section('header-tools')
+    <button type="button" class="gear" id="gear" aria-controls="options" aria-expanded="{{ $openOptions ? 'true' : 'false' }}" title="Change options" aria-label="Change options">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+    </button>
+@endsection
+
+@section('content')
 @if ($years->isEmpty())
     <div class="alert err">No offering schedule has been entered yet. An administrator needs to add one.</div>
 @else
-<form method="get" action="{{ route('schedule') }}" id="schedule-form">
+<form method="get" action="{{ route('home') }}" id="options" class="noprint" @if (! $openOptions) hidden @endif>
     <div class="card section">
         <div class="step"><span class="n">1</span><h2>Year</h2></div>
         <div class="years">
             @foreach ($years as $y)
-                <label class="chip year"><input type="radio" name="year" value="{{ $y }}" @checked((int) old('year', $years->last()) === $y)><span>{{ $y }}</span></label>
+                <label class="chip year"><input type="radio" name="year" value="{{ $y }}" @checked($selectedYear === $y)><span>{{ $y }}</span></label>
             @endforeach
         </div>
     </div>
@@ -62,8 +61,7 @@
         </div>
         <div class="cities" id="cities">
             @foreach ($cities as $city)
-                <label class="chip"><input type="checkbox" name="cities[]" value="{{ $city->id }}"
-                    @checked(old('cities') ? in_array($city->id, (array) old('cities')) : $city->is_default)>
+                <label class="chip"><input type="checkbox" name="cities[]" value="{{ $city->id }}" @checked(in_array($city->id, $selectedCities))>
                     <span>{{ $city->name }} <small>{{ $city->state }}</small></span></label>
             @endforeach
         </div>
@@ -75,11 +73,10 @@
         <div class="step"><span class="n">{{ $cities->isNotEmpty() ? 3 : 2 }}</span><h2>Add your own locations <span class="muted" style="font-weight:400">(optional)</span></h2></div>
         <p class="muted" style="margin-top:-.4rem">Enter a ZIP code and a column heading, such as “Someville SDA Church”. Leave the heading blank to use the city and state.</p>
         <div id="zips">
-            @php($oz = (array) old('zip', ['']))
-            @foreach ($oz as $i => $z)
+            @foreach ($zipRows as $row)
                 <div class="zip-row">
-                    <input type="text" name="zip[]" value="{{ $z }}" placeholder="ZIP code" inputmode="numeric" maxlength="10" aria-label="ZIP code">
-                    <input type="text" name="label[]" value="{{ old('label.'.$i) }}" placeholder="Column heading" maxlength="60" aria-label="Column heading">
+                    <input type="text" name="zip[]" value="{{ $row['zip'] }}" placeholder="ZIP code" inputmode="numeric" maxlength="10" aria-label="ZIP code">
+                    <input type="text" name="label[]" value="{{ $row['label'] }}" placeholder="Column heading" maxlength="60" aria-label="Column heading">
                     <button type="button" class="rm" title="Remove" aria-label="Remove this location">&times;</button>
                 </div>
             @endforeach
@@ -88,15 +85,42 @@
     </div>
     @endif
 
-    <div class="actions">
-        <button class="btn big primary" type="submit">View schedule</button>
+    <div class="actions" style="margin-bottom:1.25rem">
+        <button class="btn big" type="submit">Update schedule</button>
         <button class="btn big gold" type="submit" formaction="{{ route('schedule.pdf') }}">&#8681; Download PDF</button>
     </div>
 </form>
 @endif
+
+@if ($schedule)
+    <div class="toolbar noprint">
+        <a class="btn big gold" href="{{ route('schedule.pdf', $query) }}">&#8681; Download PDF</a>
+        <button class="btn big secondary" type="button" onclick="window.print()">Print</button>
+    </div>
+    @foreach ($schedule['pages'] as $page)
+        <div class="card sched-page scroll">
+            <table class="sched-head"><tr>
+                <td class="logo">@if (\App\Support\Branding::logo())<img src="{{ route('branding.logo') }}" alt="">@endif</td>
+                <td class="titles"><div class="org">{{ $schedule['org'] }}</div><div class="sub">{{ $schedule['title'] }}</div></td>
+                <td class="logo"></td>
+            </tr></table>
+            @include('schedule._table', ['page' => $page])
+        </div>
+    @endforeach
+    @if (empty($schedule['pages']))<div class="alert err">There are no offerings entered for {{ $schedule['year'] }}.</div>@endif
+    <p class="muted noprint">Times are Friday sunset in each location's local time zone, rounded to the nearest minute. Use the gear icon at the top right to change the year or locations.</p>
+@endif
 @endsection
+
 @push('scripts')
 <script>
+const gear = document.getElementById('gear'), options = document.getElementById('options');
+gear?.addEventListener('click', () => {
+    const show = options.hidden;
+    options.hidden = !show;
+    gear.setAttribute('aria-expanded', show);
+    if (show) options.scrollIntoView({behavior: 'smooth', block: 'start'});
+});
 const zips = document.getElementById('zips');
 document.getElementById('add-zip')?.addEventListener('click', () => {
     const row = zips.querySelector('.zip-row').cloneNode(true);

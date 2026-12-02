@@ -10,10 +10,13 @@
         header.site { background: #2f4f7f; color: #fff; padding: .75rem 1.25rem; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
         header.site a { color: #fff; text-decoration: none; }
         header.site .brand { font-weight: 600; font-size: 1.05rem; display: flex; align-items: center; gap: .6rem; }
-        header.site .brand img { height: 34px; width: auto; background: #fff; border-radius: 4px; padding: 2px; }
+        header.site .brand img { height: 44px; width: auto; background: #fff; border-radius: 4px; padding: 2px; }
         header.site nav { margin-left: auto; display: flex; gap: 1rem; align-items: center; }
         header.site nav a, header.site nav button { color: #fff; background: none; border: 0; font: inherit; cursor: pointer; opacity: .9; }
         header.site nav a:hover, header.site nav button:hover { opacity: 1; text-decoration: underline; }
+        header.site nav .gear { display: inline-flex; padding: .3rem; border-radius: 50%; opacity: 1; }
+        header.site nav .gear:hover, header.site nav .gear[aria-expanded=true] { background: rgba(255,255,255,.2); text-decoration: none; }
+        header.site nav .gear svg { width: 26px; height: 26px; display: block; }
         main { max-width: 1100px; margin: 1.5rem auto; padding: 0 1rem; }
         .card { background: #fff; border: 1px solid #dde3ea; border-radius: 8px; padding: 1.25rem; margin-bottom: 1.25rem; }
         h1 { font-size: 1.5rem; margin: 0 0 .75rem; } h2 { font-size: 1.15rem; margin: 0 0 .75rem; }
@@ -52,6 +55,7 @@
         <span>{{ \App\Models\Setting::get('org_name') }}</span>
     </a>
     <nav>
+        @yield('header-tools')
         @auth
             <a href="{{ route('admin.offerings') }}">Offerings</a>
             <a href="{{ route('admin.cities') }}">Locations</a>

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\City;
 use App\Models\Offering;
 use App\Models\ZipCode;
+use App\Support\Branding;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -12,15 +13,43 @@ class ScheduleTest extends TestCase
 {
     use RefreshDatabase;
 
+    private string $branding;
+
+    protected function tearDown(): void
+    {
+        Branding::$directory = null;
+        array_map('unlink', glob($this->branding.'/*'));
+        rmdir($this->branding);
+        parent::tearDown();
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
+
+        // Never depend on whatever logo is in the real branding/ folder.
+        $this->branding = sys_get_temp_dir().'/branding-test-'.uniqid();
+        mkdir($this->branding);
+        Branding::$directory = $this->branding;
 
         City::create(['name' => 'Charlotte', 'state' => 'NC', 'latitude' => 35.2271, 'longitude' => -80.8431, 'timezone' => 'America/New_York', 'sort_order' => 1, 'is_default' => true]);
         City::create(['name' => 'Raleigh', 'state' => 'NC', 'latitude' => 35.7796, 'longitude' => -78.6382, 'timezone' => 'America/New_York', 'sort_order' => 2, 'is_default' => false]);
         Offering::create(['sabbath_date' => '2027-01-02', 'name' => 'Local Church Budget']);
         Offering::create(['sabbath_date' => '2027-07-03', 'name' => 'World Budget']);
         ZipCode::create(['zip' => '37205', 'city' => 'Nashville', 'state' => 'TN', 'county' => 'Davidson', 'latitude' => 36.1, 'longitude' => -86.87, 'timezone' => 'America/Chicago']);
+    }
+
+    public function test_home_page_shows_the_default_schedule_with_a_gear_for_options(): void
+    {
+        $this->get('/')->assertOk()
+            ->assertSee('Local Church Budget')->assertSee('5:22')->assertSee('Charlotte')
+            ->assertDontSee('Raleigh</small>', false) // not selected by default
+            ->assertSee('id="gear"', false)->assertSee('Download PDF');
+    }
+
+    public function test_old_schedule_urls_redirect_home(): void
+    {
+        $this->get('/schedule?year=2027&cities[]=1')->assertRedirect('/?year=2027&cities%5B0%5D=1');
     }
 
     public function test_home_page_lists_years_and_locations(): void
@@ -30,27 +59,29 @@ class ScheduleTest extends TestCase
 
     public function test_schedule_uses_default_cities_and_friday_sunset(): void
     {
-        $response = $this->get('/schedule?year=2027')->assertOk();
+        $response = $this->get('/?year=2027')->assertOk();
 
         $response->assertSee('Local Church Budget')->assertSee('5:22'); // Fri Jan 1 sunset in Charlotte
-        $response->assertDontSee('Raleigh'); // not a default city
+        $response->assertDontSee('<th>Raleigh', false); // not a default city, so no column
     }
 
     public function test_custom_zip_with_label_and_selected_cities(): void
     {
-        $this->get('/schedule?year=2027&cities[]=1&zip[]=37205&label[]=Our+Church')
+        $this->get('/?year=2027&cities[]=1&zip[]=37205&label[]=Our+Church')
             ->assertOk()->assertSee('Charlotte')->assertSee('Our Church');
     }
 
     public function test_zip_without_label_uses_city_and_state(): void
     {
-        $this->get('/schedule?year=2027&zip[]=37205')->assertOk()->assertSee('Nashville')->assertSee('TN');
+        $this->get('/?year=2027&zip[]=37205')->assertOk()->assertSee('Nashville')->assertSee('TN');
     }
 
     public function test_unknown_zip_and_unknown_year_are_rejected(): void
     {
-        $this->get('/schedule?year=2027&zip[]=00000')->assertRedirect('/')->assertSessionHasErrors();
-        $this->get('/schedule?year=1999')->assertRedirect('/')->assertSessionHasErrors('year');
+        // The home page still renders, shows the problem and opens the options panel.
+        $this->get('/?year=2027&zip[]=00000')->assertOk()->assertSee('ZIP code 00000 was not found')->assertDontSee('Local Church Budget');
+        $this->get('/?year=1999')->assertOk()->assertSee('no offering schedule for that year');
+        $this->get('/schedule.pdf?year=1999')->assertRedirect('/');
     }
 
     public function test_pdf_download(): void
@@ -65,7 +96,25 @@ class ScheduleTest extends TestCase
     public function test_works_without_a_logo(): void
     {
         $this->get('/branding/logo')->assertNotFound();
-        $this->get('/schedule?year=2027')->assertOk();
+        $this->get('/')->assertOk()->assertDontSee('branding/logo');
+        $this->get('/schedule.pdf?year=2027')->assertOk();
+    }
+
+    public function test_logo_is_used_when_present(): void
+    {
+        file_put_contents($this->branding.'/logo.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>');
+
+        $this->get('/branding/logo')->assertOk();
+        $this->get('/')->assertSee('branding/logo');
+        $this->get('/schedule.pdf?year=2027')->assertOk();
+    }
+
+    public function test_unreadable_logo_does_not_break_the_pdf(): void
+    {
+        file_put_contents($this->branding.'/logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"><broken');
+
+        $response = $this->get('/schedule.pdf?year=2027')->assertOk();
+        $this->assertStringStartsWith('%PDF', $response->getContent());
     }
 
     public function test_api_returns_sunsets_for_zip_codes(): void

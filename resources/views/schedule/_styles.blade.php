@@ -1,8 +1,8 @@
 .sched-page { margin-bottom: 1.5rem; }
 .sched-head { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
 .sched-head td { vertical-align: bottom; padding: 0; }
-.sched-head .logo { width: 110px; }
-.sched-head .logo img { height: 62px; width: auto; }
+.sched-head .logo { width: 143px; }
+.sched-head .logo img { height: 81px; width: auto; }
 .sched-head .titles { text-align: center; }
 .sched-head .org { font-size: 20pt; line-height: 1.15; }
 .sched-head .sub { font-size: 14pt; line-height: 1.3; }

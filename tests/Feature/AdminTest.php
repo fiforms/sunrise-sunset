@@ -83,6 +83,6 @@ class AdminTest extends TestCase
         City::create(['name' => 'Charlotte', 'state' => 'NC', 'latitude' => 35.2, 'longitude' => -80.8, 'timezone' => 'America/New_York', 'is_default' => true]);
 
         $this->put('/admin/settings', ['org_name' => 'Test Conference', 'schedule_title' => 'Times for {year}']);
-        $this->get('/schedule?year=2027')->assertSee('Test Conference')->assertSee('Times for 2027');
+        $this->get('/?year=2027')->assertSee('Test Conference')->assertSee('Times for 2027');
     }
 }

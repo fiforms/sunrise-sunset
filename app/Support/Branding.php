@@ -9,6 +9,9 @@ namespace App\Support;
  */
 class Branding
 {
+    /** Overrides the branding directory (used by tests); null means base_path('branding'). */
+    public static ?string $directory = null;
+
     private const CANDIDATES = [
         'logo.svg' => 'image/svg+xml',
         'logo.png' => 'image/png',
@@ -19,7 +22,7 @@ class Branding
     public static function logo(): ?array
     {
         foreach (self::CANDIDATES as $file => $mime) {
-            $path = base_path('branding/'.$file);
+            $path = (self::$directory ?? base_path('branding')).'/'.$file;
             if (is_file($path) && is_readable($path)) {
                 return ['path' => $path, 'mime' => $mime];
             }
