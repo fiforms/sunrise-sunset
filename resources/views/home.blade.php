@@ -27,7 +27,8 @@
     .btn.big { padding: .7rem 1.4rem; font-size: 1rem; border-radius: 8px; font-weight: 600; }
     .btn.big.gold { background: #f2b705; border-color: #f2b705; color: #1f2933; }
     .card.section { padding: 1.4rem 1.5rem; border-radius: 12px; }
-    #options[hidden] { display: none; }
+    #options[hidden], #m-options[hidden] { display: none; }
+    #m-options { margin-top: .8rem; border-top: 4px solid #2f4f7f; }
     #options { border-top: 4px solid #2f4f7f; }
     .api-links { font-size: .8rem; margin: 0 0 1rem; }
     .api-links code { font-size: .95em; }
@@ -57,7 +58,7 @@
     @media (max-width: 1099px) {
         .desk { display: none; }
         .mob { display: block; }
-        header.site nav .gear { display: none; }
+        header.site nav .gear { font-size: .85rem; padding: .3rem .6rem; }
         header.site { padding: .6rem .9rem; }
         header.site .brand { font-size: .95rem; }
         main { margin: 0 auto 1.5rem; padding: 0 .9rem; }
@@ -174,6 +175,27 @@
 
 @if ($mobile)
 <div class="mob" id="mob">
+    <form method="get" action="{{ route('home') }}" id="m-options" class="card" @if (! $openOptions) hidden @endif>
+        <h2 style="margin:0 0 .5rem">Choose year and locations</h2>
+        <label for="m-year">Year</label>
+        <select id="m-year" name="year" aria-label="Year">
+            @foreach ($years as $y)<option value="{{ $y }}" @selected($y === $selectedYear)>{{ $y }}</option>@endforeach
+        </select>
+        <p class="muted" style="margin:.8rem 0 0">Pick a city from the Location list below, or show times for any ZIP code:</p>
+        @if ($zipsLoaded)
+            <input type="text" name="zip[]" placeholder="ZIP code" inputmode="numeric" maxlength="10" aria-label="ZIP code" style="margin-top:.4rem">
+            <input type="text" name="label[]" placeholder="Name (optional), e.g. Someville SDA Church" maxlength="60" aria-label="Name" style="margin-top:.4rem">
+        @endif
+        <p style="margin:.9rem 0 .4rem"><button class="btn big" type="submit" style="width:100%">Show schedule</button></p>
+        <p class="muted api-links" style="margin:.6rem 0 0">
+            Developers: this schedule is also available as JSON —
+            <a href="{{ url('/api/years') }}">/api/years</a>
+            @if ($apiExampleZip)
+                · <a href="{{ url('/api/schedule') }}?year={{ $selectedYear }}&amp;zip={{ $apiExampleZip }}">/api/schedule?year={{ $selectedYear }}&amp;zip={{ $apiExampleZip }}</a>
+            @endif
+        </p>
+    </form>
+
     <div class="m-bar">
         <label for="m-city">Location</label>
         <select id="m-city" aria-label="Location">
@@ -185,11 +207,6 @@
                 <option value="{{ $i }}" data-key="{{ $loc['id'] !== null ? 'c'.$loc['id'] : 'z'.$loc['zip'] }}" data-pdf="{{ $pdf }}" @selected($i === $mobileDefault)>{{ $loc['name'] }}</option>
             @endforeach
         </select>
-        @if ($years->count() > 1)
-            <div class="m-year"><select id="m-year" aria-label="Year">
-                @foreach ($years as $y)<option value="{{ $y }}" @selected($y === $selectedYear)>{{ $y }}</option>@endforeach
-            </select></div>
-        @endif
     </div>
 
     <div class="m-head">
@@ -217,17 +234,6 @@
         <a class="btn big gold" id="m-pdf" target="_blank" rel="noopener" href="{{ $pdfs[$mobileDefault] ?? '#' }}">View/Print PDF</a>
     </div>
 
-    @if ($zipsLoaded)
-    <details>
-        <summary>Use a ZIP code instead</summary>
-        <form method="get" action="{{ route('home') }}">
-            <input type="hidden" name="year" value="{{ $selectedYear }}">
-            <input type="text" name="zip[]" placeholder="ZIP code" inputmode="numeric" maxlength="10" required aria-label="ZIP code">
-            <input type="text" name="label[]" placeholder="Name (optional), e.g. Someville SDA Church" maxlength="60" aria-label="Name">
-            <button class="btn big" type="submit">Show times</button>
-        </form>
-    </details>
-    @endif
 </div>
 @endif
 @endsection
@@ -246,7 +252,8 @@
     };
     try {
         const saved = localStorage.getItem('sunset.loc');
-        if (saved && !location.search) {
+        const hasZip = new URLSearchParams(location.search).getAll('zip[]').some(v => v.trim() !== '');
+        if (saved && !hasZip) {
             const i = [...sel.options].findIndex(o => o.dataset.key === saved);
             if (i >= 0) sel.selectedIndex = i;
         }
@@ -261,12 +268,14 @@
     });
 })();
 
-const gear = document.getElementById('gear'), options = document.getElementById('options');
+const gear = document.getElementById('gear');
 gear?.addEventListener('click', () => {
-    const show = options.hidden;
-    options.hidden = !show;
+    const narrow = window.matchMedia('(max-width: 1099px)').matches;
+    const panel = document.getElementById(narrow ? 'm-options' : 'options');
+    const show = panel.hidden;
+    panel.hidden = !show;
     gear.setAttribute('aria-expanded', show);
-    if (show) options.scrollIntoView({behavior: 'smooth', block: 'start'});
+    if (show) panel.scrollIntoView({behavior: 'smooth', block: 'start'});
 });
 const zips = document.getElementById('zips');
 document.getElementById('add-zip')?.addEventListener('click', () => {

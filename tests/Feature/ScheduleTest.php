@@ -61,6 +61,16 @@ class ScheduleTest extends TestCase
         $this->assertStringContainsString('sel-0', $html);
     }
 
+    public function test_phone_layout_has_an_options_panel_opened_by_the_header_button(): void
+    {
+        $html = $this->get('/')->assertOk()->getContent();
+
+        $this->assertStringContainsString('id="gear"', $html);      // header button (shown on phones too)
+        $this->assertStringContainsString('id="m-options"', $html); // what it opens on a phone
+        $this->assertStringContainsString('name="zip[]"', $html);
+        $this->assertStringContainsString('id="m-year"', $html);
+    }
+
     public function test_phone_layout_includes_a_zip_location_and_selects_it(): void
     {
         $html = $this->get('/?year=2027&zip[]=37205&label[]=Our+Church')->assertOk()->getContent();
