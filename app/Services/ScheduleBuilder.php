@@ -24,11 +24,13 @@ class ScheduleBuilder
     }
 
     /**
+     * Resolve location columns from default cities plus custom ZIP codes.
+     *
      * @param  Collection<int,City>  $cities  default cities, already ordered
-     * @param  array<int,array{zip:string,label:?string}>  $custom
-     * @return array{title:string,org:string,year:int,locations:array,pages:array}
+     * @param  array<int,array{zip:string,label:?string}>  $custom  ZIP codes must exist in zip_codes
+     * @return array<int,array{line1:string,line2:string,lat:float,lon:float,tz:string,zip:?string,city:string,state:string}>
      */
-    public function build(int $year, Collection $cities, array $custom = []): array
+    public function locations(Collection $cities, array $custom = []): array
     {
         $locations = [];
         foreach ($cities as $city) {
@@ -38,6 +40,9 @@ class ScheduleBuilder
                 'lat' => (float) $city->latitude,
                 'lon' => (float) $city->longitude,
                 'tz' => $city->timezone,
+                'zip' => null,
+                'city' => $city->name,
+                'state' => $city->state,
             ];
         }
         foreach ($custom as $c) {
@@ -49,29 +54,58 @@ class ScheduleBuilder
                 'lat' => (float) $zip->latitude,
                 'lon' => (float) $zip->longitude,
                 'tz' => $zip->timezone,
+                'zip' => $zip->zip,
+                'city' => $zip->city,
+                'state' => $zip->state,
             ];
         }
 
-        $offerings = Offering::query()
+        return $locations;
+    }
+
+    /**
+     * One entry per offering in $year, with a sunset (local rounded-minute DateTimeImmutable, or null)
+     * for each location, calculated for the Friday before the Sabbath.
+     *
+     * @return array<int,array{sabbath:DateTimeImmutable,friday:DateTimeImmutable,name:string,sunsets:array<int,?DateTimeImmutable>}>
+     */
+    public function rows(int $year, array $locations): array
+    {
+        return Offering::query()
             ->whereBetween('sabbath_date', ["$year-01-01", "$year-12-31"])
-            ->orderBy('sabbath_date')->get();
+            ->orderBy('sabbath_date')->get()
+            ->map(function (Offering $o) use ($locations) {
+                $sabbath = DateTimeImmutable::createFromInterface($o->sabbath_date);
+                $friday = $sabbath->modify('-1 day');
 
-        // Sunset is calculated for the Friday before each Sabbath.
-        $rows = $offerings->map(function (Offering $o) use ($locations) {
-            $sabbath = DateTimeImmutable::createFromInterface($o->sabbath_date);
-            $friday = $sabbath->modify('-1 day');
+                return [
+                    'sabbath' => $sabbath,
+                    'friday' => $friday,
+                    'name' => $o->name,
+                    'sunsets' => array_map(
+                        fn ($l) => $this->solar->sunsetLocal($friday, $l['lat'], $l['lon'], $l['tz']),
+                        $locations
+                    ),
+                ];
+            })->all();
+    }
 
-            return [
-                'month' => (int) $sabbath->format('n'),
-                'monthName' => strtoupper($sabbath->format('F')),
-                'day' => (int) $sabbath->format('j'),
-                'name' => $o->name,
-                'times' => array_map(
-                    fn ($l) => $this->solar->sunsetClock($friday, $l['lat'], $l['lon'], $l['tz']) ?? '—',
-                    $locations
-                ),
-            ];
-        })->all();
+    /**
+     * @param  Collection<int,City>  $cities  default cities, already ordered
+     * @param  array<int,array{zip:string,label:?string}>  $custom
+     * @return array{title:string,org:string,year:int,locations:array,pages:array}
+     */
+    public function build(int $year, Collection $cities, array $custom = []): array
+    {
+        $locations = $this->locations($cities, $custom);
+
+        $rows = array_map(fn ($r) => [
+            'month' => (int) $r['sabbath']->format('n'),
+            'monthName' => strtoupper($r['sabbath']->format('F')),
+            'day' => (int) $r['sabbath']->format('j'),
+            'name' => $r['name'],
+            'times' => array_map(fn ($t) => $t?->format('g:i') ?? '—', $r['sunsets']),
+        ], $this->rows($year, $locations));
 
         $pages = [];
         foreach (array_chunk(array_keys($locations), self::COLUMNS_PER_PAGE) as $columnIdx) {

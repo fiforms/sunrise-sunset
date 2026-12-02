@@ -54,6 +54,41 @@ Log in at `/admin/login`.
   is pre-selected for visitors). Use *Fill in from ZIP code* to look up coordinates and a time zone.
 - **Settings** — the heading (organization name) and subtitle (`{year}` is replaced).
 
+## JSON API
+
+Read-only, no authentication, CORS enabled (`Access-Control-Allow-Origin: *`), limited to 60 requests/minute per IP.
+
+```
+GET /api/years
+GET /api/schedule?year=2027&zip=28202
+GET /api/schedule?year=2027&zip=28202,28801      # several ZIP codes (or zip[]=28202&zip[]=28801, max 20)
+```
+
+`year` defaults to the latest year with a schedule. Example response (abridged):
+
+```json
+{
+  "year": 2027,
+  "locations": [
+    {"zip": "28202", "city": "Charlotte", "state": "NC", "latitude": 35.229, "longitude": -80.8419, "timezone": "America/New_York"}
+  ],
+  "offerings": [
+    {
+      "sabbath_date": "2027-01-02",
+      "sunset_date": "2027-01-01",
+      "name": "Local Church Budget",
+      "sunsets": {
+        "28202": {"time": "5:22", "time24": "17:22", "iso": "2027-01-01T17:22:00-05:00"}
+      }
+    }
+  ]
+}
+```
+
+`sunset_date` is the Friday before `sabbath_date`; times are local to the location, rounded to the nearest
+minute. A sunset value of `null` means the sun does not set that day. Invalid input returns HTTP 422 with
+`{"message": ..., "errors": {...}}`. The ZIP codes must be in the imported ZIP table (`php artisan zips:import`).
+
 ## How times are calculated
 
 `app/Services/SolarCalculator.php` is a PHP port of the medium-precision solar model in

@@ -67,4 +67,36 @@ class ScheduleTest extends TestCase
         $this->get('/branding/logo')->assertNotFound();
         $this->get('/schedule?year=2027')->assertOk();
     }
+
+    public function test_api_returns_sunsets_for_zip_codes(): void
+    {
+        ZipCode::create(['zip' => '28202', 'city' => 'Charlotte', 'state' => 'NC', 'county' => 'Mecklenburg', 'latitude' => 35.229, 'longitude' => -80.8419, 'timezone' => 'America/New_York']);
+
+        $json = $this->getJson('/api/schedule?year=2027&zip=28202,37205')->assertOk()
+            ->assertHeader('Access-Control-Allow-Origin', '*') ->json();
+
+        $this->assertSame(2027, $json['year']);
+        $this->assertSame(['28202', '37205'], array_column($json['locations'], 'zip'));
+        $first = $json['offerings'][0];
+        $this->assertSame('2027-01-02', $first['sabbath_date']);
+        $this->assertSame('2027-01-01', $first['sunset_date']);
+        $this->assertSame('Local Church Budget', $first['name']);
+        $this->assertSame('5:22', $first['sunsets']['28202']['time']);
+        $this->assertSame('17:22', $first['sunsets']['28202']['time24']);
+        $this->assertSame('2027-01-01T17:22:00-05:00', $first['sunsets']['28202']['iso']);
+        $this->assertSame('2027-01-01T16:44:00-06:00', $first['sunsets']['37205']['iso']);
+    }
+
+    public function test_api_accepts_repeated_zip_and_defaults_to_latest_year(): void
+    {
+        $this->getJson('/api/schedule?zip[]=37205')->assertOk()->assertJsonPath('year', 2027)->assertJsonCount(2, 'offerings');
+        $this->getJson('/api/years')->assertOk()->assertExactJson(['years' => [2027]]);
+    }
+
+    public function test_api_validation_errors_are_json(): void
+    {
+        $this->getJson('/api/schedule?year=2027')->assertStatus(422)->assertJsonValidationErrors('zip');
+        $this->getJson('/api/schedule?year=2027&zip=00000')->assertStatus(422)->assertJsonValidationErrors('zip.0');
+        $this->getJson('/api/schedule?year=1999&zip=37205')->assertStatus(422)->assertJsonValidationErrors('year');
+    }
 }

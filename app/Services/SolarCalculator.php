@@ -73,13 +73,13 @@ class SolarCalculator
     }
 
     /**
-     * Sunset on $date formatted for the schedule: local clock time, 12-hour, no AM/PM.
-     * Returns null when the sun does not set.
+     * Sunset on $date as a local-time instant (in $timezone) rounded to the nearest
+     * minute (30 seconds rounds up). Returns null when the sun does not set.
      *
-     * The time is rounded to the nearest minute (30 seconds rounds up). Note the VBA
-     * helper RoundedTime adds only 20 seconds before truncating, which rounds up from :40.
+     * Note the VBA helper RoundedTime adds only 20 seconds before truncating, which
+     * rounds up from :40.
      */
-    public function sunsetClock(DateTimeInterface $date, float $lat, float $lon, string $timezone): ?string
+    public function sunsetLocal(DateTimeInterface $date, float $lat, float $lon, string $timezone): ?DateTimeImmutable
     {
         $sunset = $this->times($date, $lat, $lon)['sunset'];
         if ($sunset === null) {
@@ -90,10 +90,18 @@ class SolarCalculator
         $secs = (int) $local->format('G') * 3600 + (int) $local->format('i') * 60 + (int) $local->format('s');
         $secs = intdiv($secs + 30, 60) * 60;
 
-        $hours = intdiv($secs, 3600) % 24;
-        $minutes = intdiv($secs % 3600, 60);
+        return $local->setTime(intdiv($secs, 3600), intdiv($secs % 3600, 60), 0);
+    }
 
-        return sprintf('%d:%02d', $hours % 12 === 0 ? 12 : $hours % 12, $minutes);
+    /**
+     * Sunset formatted for the schedule: 12-hour local clock time without AM/PM (e.g. "5:22").
+     * Returns null when the sun does not set.
+     */
+    public function sunsetClock(DateTimeInterface $date, float $lat, float $lon, string $timezone): ?string
+    {
+        $local = $this->sunsetLocal($date, $lat, $lon, $timezone);
+
+        return $local?->format('g:i');
     }
 
     private function julianDay(int $year, int $month, int $day): float
