@@ -14,6 +14,9 @@ class ScheduleBuilder
     /** Most location columns that fit on one landscape page. */
     public const COLUMNS_PER_PAGE = 9;
 
+    /** With this many locations or fewer, both half-years fit side by side on one page. */
+    public const TWO_UP_MAX_COLUMNS = 2;
+
     public function __construct(private SolarCalculator $solar) {}
 
     /** Years that have at least one offering entered. @return Collection<int,int> */
@@ -143,6 +146,7 @@ class ScheduleBuilder
 
         $pages = [];
         foreach (array_chunk(array_keys($locations), self::COLUMNS_PER_PAGE) as $columnIdx) {
+            $halves = [];
             foreach ([[1, 6], [7, 12]] as [$from, $to]) {
                 $half = array_values(array_filter($rows, fn ($r) => $r['month'] >= $from && $r['month'] <= $to));
                 if (! $half) {
@@ -157,10 +161,17 @@ class ScheduleBuilder
                         'times' => array_map(fn ($i) => $r['times'][$i], $columnIdx),
                     ];
                 }
-                $pages[] = [
-                    'columns' => array_map(fn ($i) => $locations[$i], $columnIdx),
-                    'months' => array_values($months),
-                ];
+                $halves[] = array_values($months);
+            }
+
+            $columns = array_map(fn ($i) => $locations[$i], $columnIdx);
+            if (count($columnIdx) <= self::TWO_UP_MAX_COLUMNS && count($halves) === 2) {
+                // Whole year on one page: January-June on the left, July-December on the right.
+                $pages[] = ['columns' => $columns, 'halves' => $halves];
+            } else {
+                foreach ($halves as $months) {
+                    $pages[] = ['columns' => $columns, 'months' => $months];
+                }
             }
         }
 

@@ -49,7 +49,14 @@ class ScheduleController extends Controller
             }
         }
 
+        // A real ZIP code for the example API link (the first default city's, if it can be found).
+        $firstCity = $cities->firstWhere('is_default', true) ?? $cities->first();
+        $apiExampleZip = $firstCity
+            ? ZipCode::query()->where('city', $firstCity->name)->where('state', $firstCity->state)->orderBy('zip')->value('zip')
+            : null;
+
         return view('home', [
+            'apiExampleZip' => $apiExampleZip,
             'mobile' => $mobile,
             'mobileDefault' => $mobileDefault,
             'years' => $years,

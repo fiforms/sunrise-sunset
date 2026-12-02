@@ -20,7 +20,7 @@ body { font-family: Helvetica, Arial, sans-serif; color: #000; margin: 0; }
             <td class="titles"><div class="org">{{ $schedule['org'] }}</div><div class="sub">{{ $schedule['title'] }}</div></td>
             <td class="logo"></td>
         </tr></table>
-        @include('schedule._table', ['page' => $page])
+        @include('schedule._body', ['page' => $page])
     </div>
 @endforeach
 </body>

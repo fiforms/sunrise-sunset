@@ -29,6 +29,8 @@
     .card.section { padding: 1.4rem 1.5rem; border-radius: 12px; }
     #options[hidden] { display: none; }
     #options { border-top: 4px solid #2f4f7f; }
+    .api-links { font-size: .8rem; margin: 0 0 1rem; }
+    .api-links code { font-size: .95em; }
     .toolbar { display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: 1rem; }
     @media (max-width: 600px) { .zip-row { grid-template-columns: 1fr 2.2rem; } .zip-row input:nth-child(2) { grid-column: 1 / 2; } }
 
@@ -41,6 +43,10 @@
         .sched-page table.sched th { font-size: 9.4pt; }
         .sched-page table.sched th.title { font-size: 16pt; }
         .sched-page table.sched td.mo b { font-size: 10.6pt; }
+        .sched-page table.sched.half td.mo { width: 82pt; }
+        .sched-page table.sched.half td.day { width: 25pt; }
+        .sched-page table.sched.half th.col, .sched-page table.sched.half td.tm { width: 62pt; }
+        .sched-page table.sched.half th.title { font-size: 13pt; }
         .sched-page .sched-head .org { font-size: 25pt; }
         .sched-page .sched-head .sub { font-size: 17.5pt; }
         .sched-page .sched-head .logo { width: 179px; }
@@ -135,6 +141,15 @@
         <button class="btn big" type="submit">Update schedule</button>
         <button class="btn big gold" type="submit" formaction="{{ route('schedule.pdf') }}" formtarget="_blank">View/Print PDF</button>
     </div>
+
+    <p class="muted api-links">
+        Developers: this schedule is also available as JSON —
+        <a href="{{ url('/api/years') }}">/api/years</a>
+        @if ($apiExampleZip)
+            · <a href="{{ url('/api/schedule') }}?year={{ $selectedYear }}&amp;zip={{ $apiExampleZip }}">/api/schedule?year={{ $selectedYear }}&amp;zip={{ $apiExampleZip }}</a>
+        @endif
+        <span> (use <code>zip=</code> with one or more comma-separated ZIP codes)</span>
+    </p>
 </form>
 @endif
 
@@ -149,7 +164,7 @@
                 <td class="titles"><div class="org">{{ $schedule['org'] }}</div><div class="sub">{{ $schedule['title'] }}</div></td>
                 <td class="logo"></td>
             </tr></table>
-            @include('schedule._table', ['page' => $page])
+            @include('schedule._body', ['page' => $page])
         </div>
     @endforeach
     @if (empty($schedule['pages']))<div class="alert err">There are no offerings entered for {{ $schedule['year'] }}.</div>@endif

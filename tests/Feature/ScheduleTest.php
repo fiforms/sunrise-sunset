@@ -69,6 +69,30 @@ class ScheduleTest extends TestCase
         $this->assertStringContainsString('zip%5B0%5D=37205', $html); // PDF link for that location
     }
 
+    public function test_one_or_two_locations_put_the_whole_year_on_one_page(): void
+    {
+        $pages = fn (string $q) => preg_match_all('/\/Type\s*\/Page\b/', $this->get("/schedule.pdf?year=2027&$q")->getContent());
+
+        $this->get('/?year=2027&cities[]=1')->assertSee('class="twoup"', false);
+        $this->get('/?year=2027&cities[]=1&zip[]=37205')->assertSee('class="twoup"', false); // two columns
+
+        // three columns: back to one half-year per page
+        $this->get('/?year=2027&cities[]=1&cities[]=2&zip[]=37205')->assertDontSee('class="twoup"', false);
+
+        $this->assertSame(1, $pages('cities[]=1'));
+        $this->assertSame(1, $pages('cities[]=1&zip[]=37205'));
+        $this->assertSame(2, $pages('cities[]=1&cities[]=2&zip[]=37205'));
+    }
+
+    public function test_options_panel_links_to_the_api(): void
+    {
+        \App\Models\ZipCode::create(['zip' => '28202', 'city' => 'Charlotte', 'state' => 'NC', 'county' => 'Mecklenburg', 'latitude' => 35.229, 'longitude' => -80.8419, 'timezone' => 'America/New_York']);
+
+        $this->get('/')->assertOk()
+            ->assertSee('href="'.url('/api/years').'"', false)
+            ->assertSee('/api/schedule?year=2027&amp;zip=28202', false);
+    }
+
     public function test_old_schedule_urls_redirect_home(): void
     {
         $this->get('/schedule?year=2027&cities[]=1')->assertRedirect('/?year=2027&cities%5B0%5D=1');

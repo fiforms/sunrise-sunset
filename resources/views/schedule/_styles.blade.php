@@ -16,3 +16,12 @@ table.sched td.mo b { font-size: 8.5pt; font-weight: bold; color: #2F557F; }
 table.sched td.name { text-align: left; width: 20%; }
 table.sched tr.first td { border-top: 1.5px solid #000; }
 table.sched tr.last-month td { border-bottom: 1.5px solid #000; }
+table.twoup { width: 100%; border-collapse: collapse; table-layout: fixed; }
+table.twoup > tbody > tr > td, table.twoup > tr > td { padding: 0; vertical-align: top; }
+table.twoup td.half-cell { width: 49%; }
+table.twoup td.gap { width: 2%; }
+table.sched.half td.mo { width: 66pt; padding-left: 4px; }
+table.sched.half td.day { width: 20pt; padding-right: 5px; }
+table.sched.half td.name { width: auto; }
+table.sched.half th.col, table.sched.half td.tm { width: 50pt; }
+table.sched.half th.title { font-size: 10.5pt; white-space: nowrap; }
