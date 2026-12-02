@@ -65,6 +65,7 @@ class ScheduleController extends Controller
             'schedule' => $schedule,
             'query' => $request->query(),
             'selectedYear' => $selectedYear,
+            'yearChosen' => $years->contains((int) $request->query('year')),
             'selectedCities' => $request->has('cities') ? array_map('intval', (array) $request->query('cities')) : $cities->where('is_default', true)->pluck('id')->all(),
             'zipRows' => array_map(fn ($z, $i) => ['zip' => (string) $z, 'label' => (string) ($labels[$i] ?? '')], $zips ?: [''], array_keys($zips ?: [''])),
             'openOptions' => $schedule === null,

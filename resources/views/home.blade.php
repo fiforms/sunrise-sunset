@@ -32,6 +32,9 @@
     #options { border-top: 4px solid #2f4f7f; }
     .api-links { font-size: .8rem; margin: 0 0 1rem; }
     .api-links code { font-size: .95em; }
+    #toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translate(-50%, 1rem); background: #1f2933; color: #fff; padding: .7rem 1.2rem; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.3); opacity: 0; pointer-events: none; transition: all .2s; z-index: 50; }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+    header.site nav #share { margin-right: .5rem; background: none; cursor: pointer; color: inherit; font: inherit; }
     .toolbar { display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: 1rem; }
     @media (max-width: 600px) { .zip-row { grid-template-columns: 1fr 2.2rem; } .zip-row input:nth-child(2) { grid-column: 1 / 2; } }
 
@@ -91,6 +94,7 @@
 @endpush
 
 @section('header-tools')
+    <button type="button" class="gear" id="share" title="Copy a link to this schedule" aria-label="Share: copy link to this schedule">&#x1F517; Share</button>
     <button type="button" class="gear" id="gear" aria-controls="options" aria-expanded="{{ $openOptions ? 'true' : 'false' }}">Choose Year and Locations</button>
 @endsection
 
@@ -104,7 +108,7 @@
         <div class="step"><span class="n">1</span><h2>Year</h2></div>
         <div class="years">
             @foreach ($years as $y)
-                <label class="chip year"><input type="radio" name="year" value="{{ $y }}" @checked($selectedYear === $y)><span>{{ $y }}</span></label>
+                <label class="chip year"><input type="radio" name="year" value="{{ $y }}" @checked($yearChosen && $selectedYear === $y)><span>{{ $y }}</span></label>
             @endforeach
         </div>
     </div>
@@ -181,7 +185,8 @@
         <h2 style="margin:0 0 .5rem">Choose year and locations</h2>
         <label for="m-year">Year</label>
         <select id="m-year" name="year" aria-label="Year">
-            @foreach ($years as $y)<option value="{{ $y }}" @selected($y === $selectedYear)>{{ $y }}</option>@endforeach
+            @unless ($yearChosen)<option value="" selected disabled>Choose a year…</option>@endunless
+            @foreach ($years as $y)<option value="{{ $y }}" @selected($yearChosen && $y === $selectedYear)>{{ $y }}</option>@endforeach
         </select>
         <p class="muted" style="margin:.8rem 0 0">Pick a city from the Location list below, or show times for any ZIP code:</p>
         @if ($zipsLoaded)
@@ -240,6 +245,7 @@
 
 </div>
 @endif
+<div id="toast" role="status" aria-live="polite"></div>
 @endsection
 
 @push('scripts')
@@ -271,6 +277,19 @@
         const u = new URL(location.href); u.searchParams.set('year', e.target.value); location.href = u;
     });
 })();
+
+const toast = document.getElementById('toast');
+document.getElementById('share')?.addEventListener('click', async () => {
+    const url = location.href;
+    let ok = false;
+    try { await navigator.clipboard.writeText(url); ok = true; } catch (e) {
+        const t = document.createElement('textarea'); t.value = url; document.body.appendChild(t); t.select();
+        try { ok = document.execCommand('copy'); } catch (e2) {} t.remove();
+    }
+    toast.textContent = ok ? 'Link copied to clipboard' : 'Could not copy — copy the address from your browser bar';
+    toast.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(() => toast.classList.remove('show'), 2500);
+});
 
 const gear = document.getElementById('gear');
 gear?.addEventListener('click', () => {

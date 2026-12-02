@@ -17,13 +17,14 @@ class Setting extends Model
     protected $guarded = [];
 
     public const DEFAULTS = [
-        'org_name' => 'Carolina Conference of Seventh-day Adventists',
         'schedule_title' => '{year} Friday Sunset & Sabbath Offering Schedule',
     ];
 
     public static function get(string $key): string
     {
-        return static::query()->whereKey($key)->value('value') ?? (self::DEFAULTS[$key] ?? '');
+        $default = $key === 'org_name' ? config('schedule.org_name') : (self::DEFAULTS[$key] ?? '');
+
+        return static::query()->whereKey($key)->value('value') ?? (string) $default;
     }
 
     public static function put(string $key, ?string $value): void
