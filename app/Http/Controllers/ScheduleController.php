@@ -6,6 +6,7 @@ use App\Models\City;
 use App\Models\ZipCode;
 use App\Services\ScheduleBuilder;
 use App\Support\Branding;
+use App\Support\ShareQuery;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -23,21 +24,20 @@ class ScheduleController extends Controller
 
         [$schedule, $errors] = $years->isEmpty() ? [null, new MessageBag] : $this->resolve($request);
 
-        $zips = array_values((array) $request->query('zip', ['']));
-        $labels = array_values((array) $request->query('label', []));
+        $cityIds = ShareQuery::cities($request);
         $selectedYear = (int) ($request->query('year') && $years->contains((int) $request->query('year')) ? $request->query('year') : $years->last());
 
         // Phone layout: every city plus any ZIP codes in the URL, one location shown at a time.
         $mobile = null;
         $mobileDefault = 0;
         if ($years->isNotEmpty()) {
-            $custom = $this->customFromQuery($request);
+            $custom = ShareQuery::custom($request);
             $known = ZipCode::query()->whereIn('zip', array_column($custom, 'zip'))->pluck('zip')->all();
             $custom = array_values(array_filter($custom, fn ($c) => in_array($c['zip'], $known, true)));
             $mobile = $this->builder->mobile($selectedYear, $cities, $custom);
 
-            $defaultIds = $request->has('cities') ? array_map('intval', (array) $request->query('cities')) : $cities->where('is_default', true)->pluck('id')->all();
-            if ($custom && ! $request->has('cities')) {
+            $defaultIds = $cityIds ?? $cities->where('is_default', true)->pluck('id')->all();
+            if ($custom && $cityIds === null) {
                 $mobileDefault = $cities->count();
             } else {
                 foreach ($mobile['locations'] as $i => $l) {
@@ -66,8 +66,8 @@ class ScheduleController extends Controller
             'query' => $request->query(),
             'selectedYear' => $selectedYear,
             'yearChosen' => $years->contains((int) $request->query('year')),
-            'selectedCities' => $request->has('cities') ? array_map('intval', (array) $request->query('cities')) : $cities->where('is_default', true)->pluck('id')->all(),
-            'zipRows' => array_map(fn ($z, $i) => ['zip' => (string) $z, 'label' => (string) ($labels[$i] ?? '')], $zips ?: [''], array_keys($zips ?: [''])),
+            'selectedCities' => $cityIds ?? $cities->where('is_default', true)->pluck('id')->all(),
+            'zipRows' => ShareQuery::custom($request) ?: [['zip' => '', 'label' => '']],
             'openOptions' => $schedule === null,
         ])->withErrors($errors);
     }
@@ -105,32 +105,16 @@ class ScheduleController extends Controller
         ]);
     }
 
-    /** @return array<int,array{zip:string,label:string}> ZIP codes (and headings) from the query string, unvalidated */
-    private function customFromQuery(Request $request): array
-    {
-        $zips = array_values((array) $request->query('zip', []));
-        $labels = array_values((array) $request->query('label', []));
-        $custom = [];
-        foreach ($zips as $i => $zip) {
-            $zip = substr(preg_replace('/\D/', '', (string) $zip), 0, 5);
-            if ($zip !== '') {
-                $custom[] = ['zip' => $zip, 'label' => mb_substr((string) ($labels[$i] ?? ''), 0, 60)];
-            }
-        }
-
-        return $custom;
-    }
-
     /** @return array{0: ?array, 1: MessageBag} the schedule (or null) and any validation errors */
     private function resolve(Request $request)
     {
         $years = $this->builder->availableYears()->all();
 
-        $custom = $this->customFromQuery($request);
+        $custom = ShareQuery::custom($request);
 
         $validator = Validator::make([
             'year' => $request->query('year', max($years ?: [(int) date('Y')])),
-            'cities' => $request->query('cities', []),
+            'cities' => ShareQuery::cities($request) ?? [],
             'custom' => $custom,
         ], [
             'year' => ['required', 'integer', 'in:'.implode(',', $years ?: [0])],

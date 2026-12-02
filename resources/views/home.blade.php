@@ -209,8 +209,8 @@
             @php($pdfs = [])
             @foreach ($mobile['locations'] as $i => $loc)
                 @php($pdfs[$i] = $pdf = $loc['id'] !== null
-                    ? route('schedule.pdf', ['year' => $selectedYear, 'cities' => [$loc['id']]])
-                    : route('schedule.pdf', ['year' => $selectedYear, 'zip' => [$loc['zip']], 'label' => [$loc['label']]]))
+                    ? route('schedule.pdf', ['year' => $selectedYear, 'cities' => $loc['id']])
+                    : route('schedule.pdf', ['year' => $selectedYear, 'zip' => \App\Support\ShareQuery::zipParam([$loc])]))
                 <option value="{{ $i }}" data-key="{{ $loc['id'] !== null ? 'c'.$loc['id'] : 'z'.$loc['zip'] }}" data-pdf="{{ $pdf }}" @selected($i === $mobileDefault)>{{ $loc['name'] }}</option>
             @endforeach
         </select>
@@ -277,6 +277,43 @@
         const u = new URL(location.href); u.searchParams.set('year', e.target.value); location.href = u;
     });
 })();
+
+// Build short share links (?year=2027&cities=1-4,7&zip=28146:Salisbury) instead of the long form-style query.
+const compressIds = ids => {
+    ids = [...new Set(ids)].sort((a, b) => a - b);
+    const out = [];
+    for (let i = 0; i < ids.length; ) {
+        let j = i;
+        while (j + 1 < ids.length && ids[j + 1] === ids[j] + 1) j++;
+        out.push(j - i >= 2 ? ids[i] + '-' + ids[j] : ids.slice(i, j + 1).join(','));
+        i = j + 1;
+    }
+    return out.join(',');
+};
+const shortQuery = form => {
+    const parts = [];
+    const year = form.querySelector('[name=year]:checked, select[name=year]')?.value;
+    if (year) parts.push('year=' + encodeURIComponent(year));
+    const cities = compressIds([...form.querySelectorAll('input[name="cities[]"]:checked')].map(i => +i.value));
+    if (cities) parts.push('cities=' + cities);
+    const labels = [...form.querySelectorAll('input[name="label[]"]')];
+    const zips = [...form.querySelectorAll('input[name="zip[]"]')].map((z, i) => {
+        const zip = z.value.replace(/\D/g, '').slice(0, 5);
+        const label = (labels[i]?.value || '').replace(/[,:]/g, ' ').trim();
+        return zip ? zip + (label ? ':' + encodeURIComponent(label).replace(/%20/g, '+') : '') : '';
+    }).filter(Boolean);
+    if (zips.length) parts.push('zip=' + zips.join(','));
+    return parts.join('&');
+};
+['options', 'm-options'].forEach(id => document.getElementById(id)?.addEventListener('submit', e => {
+    e.preventDefault();
+    const form = e.currentTarget, btn = e.submitter;
+    const base = (btn && btn.getAttribute('formaction')) || form.getAttribute('action');
+    const q = shortQuery(form);
+    const url = base + (q ? '?' + q : '');
+    if (btn && btn.getAttribute('formtarget') === '_blank') window.open(url, '_blank');
+    else location.href = url;
+}));
 
 const toast = document.getElementById('toast');
 document.getElementById('share')?.addEventListener('click', async () => {
