@@ -5,7 +5,10 @@ A small web app that produces a printable **Friday sunset & Sabbath offering sch
 
 - **Visitors (no login)** pick a year and locations, optionally add their own locations by
   **ZIP code** with a custom column heading (e.g. "Someville SDA Church"), then view the
-  schedule or download the PDF. The URL of the schedule page can be shared or bookmarked.
+  schedule or open the PDF in the browser's viewer (to print or save). The URL of the page can be shared or bookmarked.
+- **Responsive:** on screens 1100px and wider the full table is shown (at about 125% size). On narrower screens
+  (phones, tablets) a separate layout shows one location at a time, chosen from a dropdown (remembered on that
+  device), with the months as headings above the rows.
 - **Admins** log in to manage the offering calendar, the default locations and the headings.
 - Built with Laravel, SQLite and dompdf (pure PHP, no external PDF tools needed).
 

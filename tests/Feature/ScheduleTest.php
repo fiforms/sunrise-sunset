@@ -44,7 +44,29 @@ class ScheduleTest extends TestCase
         $this->get('/')->assertOk()
             ->assertSee('Local Church Budget')->assertSee('5:22')->assertSee('Charlotte')
             ->assertDontSee('Raleigh</small>', false) // not selected by default
-            ->assertSee('id="gear"', false)->assertSee('Download PDF');
+            ->assertSee('id="gear"', false)->assertSee('View/Print PDF')->assertDontSee('window.print');
+    }
+
+    public function test_phone_layout_has_a_location_dropdown_with_every_city_and_month_headings(): void
+    {
+        $html = $this->get('/')->assertOk()->getContent();
+
+        $this->assertStringContainsString('id="m-city"', $html);
+        $this->assertStringContainsString('>Charlotte, NC</option>', $html);
+        $this->assertStringContainsString('>Raleigh, NC</option>', $html); // not a default city, still selectable
+        $this->assertStringContainsString('<h2 class="m-month">JANUARY</h2>', $html);
+        $this->assertStringContainsString('<h2 class="m-month">JULY</h2>', $html);
+        // The default location is the first default city (Charlotte).
+        $this->assertMatchesRegularExpression('/<option value="0"[^>]*selected>Charlotte, NC/', $html);
+        $this->assertStringContainsString('sel-0', $html);
+    }
+
+    public function test_phone_layout_includes_a_zip_location_and_selects_it(): void
+    {
+        $html = $this->get('/?year=2027&zip[]=37205&label[]=Our+Church')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/<option value="2"[^>]*selected>Our Church/', $html);
+        $this->assertStringContainsString('zip%5B0%5D=37205', $html); // PDF link for that location
     }
 
     public function test_old_schedule_urls_redirect_home(): void
@@ -79,7 +101,7 @@ class ScheduleTest extends TestCase
     public function test_unknown_zip_and_unknown_year_are_rejected(): void
     {
         // The home page still renders, shows the problem and opens the options panel.
-        $this->get('/?year=2027&zip[]=00000')->assertOk()->assertSee('ZIP code 00000 was not found')->assertDontSee('Local Church Budget');
+        $this->get('/?year=2027&zip[]=00000')->assertOk()->assertSee('ZIP code 00000 was not found')->assertDontSee('class="sched-head"', false);
         $this->get('/?year=1999')->assertOk()->assertSee('no offering schedule for that year');
         $this->get('/schedule.pdf?year=1999')->assertRedirect('/');
     }
@@ -90,6 +112,7 @@ class ScheduleTest extends TestCase
 
         $response->assertOk();
         $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
+        $this->assertStringStartsWith('inline;', $response->headers->get('Content-Disposition'));
         $this->assertStringStartsWith('%PDF', $response->getContent());
     }
 

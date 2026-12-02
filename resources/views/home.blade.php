@@ -31,6 +31,53 @@
     #options { border-top: 4px solid #2f4f7f; }
     .toolbar { display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: 1rem; }
     @media (max-width: 600px) { .zip-row { grid-template-columns: 1fr 2.2rem; } .zip-row input:nth-child(2) { grid-column: 1 / 2; } }
+
+    /* ---- Wide screens (1100px and up): everything about 125% so it fills a large monitor ---- */
+    .mob { display: none; }
+    @media (min-width: 1100px) {
+        html { font-size: 125%; }
+        main { max-width: min(1500px, 95vw); }
+        .sched-page table.sched { font-size: 11.25pt; }
+        .sched-page table.sched th { font-size: 9.4pt; }
+        .sched-page table.sched th.title { font-size: 16pt; }
+        .sched-page table.sched td.mo b { font-size: 10.6pt; }
+        .sched-page .sched-head .org { font-size: 25pt; }
+        .sched-page .sched-head .sub { font-size: 17.5pt; }
+        .sched-page .sched-head .logo { width: 179px; }
+        .sched-page .sched-head .logo img { height: 101px; }
+    }
+
+    /* ---- Narrow screens (under 1100px): a separate, single-location phone layout ---- */
+    @media (max-width: 1099px) {
+        .desk { display: none; }
+        .mob { display: block; }
+        header.site nav .gear { display: none; }
+        header.site { padding: .6rem .9rem; }
+        header.site .brand { font-size: .95rem; }
+        main { margin: 0 auto 1.5rem; padding: 0 .9rem; }
+        .mob { max-width: 640px; margin-inline: auto; }
+    }
+    .m-bar { position: sticky; top: 0; z-index: 5; background: #f4f6f8; padding: .8rem 0 .6rem; margin-bottom: .25rem; border-bottom: 1px solid #dde3ea; }
+    .m-bar label { margin: 0 0 .2rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: #5f6c7b; }
+    .m-bar select { font-size: 1.15rem; padding: .7rem .8rem; min-height: 3.1rem; border-radius: 10px; border: 2px solid #2F557F; font-weight: 600; color: #2F557F; background-color: #fff; }
+    .m-bar .m-year { margin-top: .6rem; }
+    .m-bar .m-year select { font-size: 1rem; min-height: 2.6rem; }
+    .m-head { text-align: center; margin: 1rem 0 .2rem; }
+    .m-head .org { color: #2F557F; font-weight: 800; font-size: 1.2rem; line-height: 1.25; }
+    .m-head .sub { color: #2F557F; font-weight: 700; font-size: 1rem; margin-top: .2rem; }
+    .m-month { color: #2F557F; font-weight: 800; font-size: 1.05rem; letter-spacing: .06em; margin: 1.5rem 0 .1rem; padding-bottom: .3rem; border-bottom: 2px solid #2F557F; }
+    .m-row { display: grid; grid-template-columns: 2.2rem 1fr auto; gap: .6rem; align-items: center; padding: .8rem .15rem; border-bottom: 1px solid #e3e8ee; }
+    .m-row .d { text-align: right; font-weight: 700; color: #5f6c7b; font-size: 1.1rem; }
+    .m-row .n { font-size: 1.05rem; line-height: 1.3; }
+    .m-row .tm { font-weight: 800; font-size: 1.35rem; color: #2F557F; font-variant-numeric: tabular-nums; }
+    .m-actions { margin: 1.5rem 0 1rem; display: grid; gap: .7rem; }
+    .m-actions .btn { text-align: center; }
+    .mob details { background: #fff; border: 1px solid #dde3ea; border-radius: 10px; padding: .8rem 1rem; margin-bottom: 1rem; }
+    .mob summary { cursor: pointer; font-weight: 600; color: #2F557F; }
+    .mob details form { margin-top: .75rem; display: grid; gap: .5rem; }
+    @foreach (($mobile['locations'] ?? []) as $i => $loc)
+    .sel-{{ $i }} .t:not(.t{{ $i }}) { display: none; }
+    @endforeach
 </style>
 @endpush
 
@@ -41,6 +88,7 @@
 @endsection
 
 @section('content')
+<div class="desk">
 @if ($years->isEmpty())
     <div class="alert err">No offering schedule has been entered yet. An administrator needs to add one.</div>
 @else
@@ -87,15 +135,14 @@
 
     <div class="actions" style="margin-bottom:1.25rem">
         <button class="btn big" type="submit">Update schedule</button>
-        <button class="btn big gold" type="submit" formaction="{{ route('schedule.pdf') }}">&#8681; Download PDF</button>
+        <button class="btn big gold" type="submit" formaction="{{ route('schedule.pdf') }}" formtarget="_blank">View/Print PDF</button>
     </div>
 </form>
 @endif
 
 @if ($schedule)
     <div class="toolbar noprint">
-        <a class="btn big gold" href="{{ route('schedule.pdf', $query) }}">&#8681; Download PDF</a>
-        <button class="btn big secondary" type="button" onclick="window.print()">Print</button>
+        <a class="btn big gold" href="{{ route('schedule.pdf', $query) }}" target="_blank" rel="noopener">View/Print PDF</a>
     </div>
     @foreach ($schedule['pages'] as $page)
         <div class="card sched-page scroll">
@@ -110,10 +157,97 @@
     @if (empty($schedule['pages']))<div class="alert err">There are no offerings entered for {{ $schedule['year'] }}.</div>@endif
     <p class="muted noprint">Times are Friday sunset in each location's local time zone, rounded to the nearest minute. Use the gear icon at the top right to change the year or locations.</p>
 @endif
+</div>{{-- /.desk --}}
+
+@if ($mobile)
+<div class="mob" id="mob">
+    <div class="m-bar">
+        <label for="m-city">Location</label>
+        <select id="m-city" aria-label="Location">
+            @php($pdfs = [])
+            @foreach ($mobile['locations'] as $i => $loc)
+                @php($pdfs[$i] = $pdf = $loc['id'] !== null
+                    ? route('schedule.pdf', ['year' => $selectedYear, 'cities' => [$loc['id']]])
+                    : route('schedule.pdf', ['year' => $selectedYear, 'zip' => [$loc['zip']], 'label' => [$loc['label']]]))
+                <option value="{{ $i }}" data-key="{{ $loc['id'] !== null ? 'c'.$loc['id'] : 'z'.$loc['zip'] }}" data-pdf="{{ $pdf }}" @selected($i === $mobileDefault)>{{ $loc['name'] }}</option>
+            @endforeach
+        </select>
+        @if ($years->count() > 1)
+            <div class="m-year"><select id="m-year" aria-label="Year">
+                @foreach ($years as $y)<option value="{{ $y }}" @selected($y === $selectedYear)>{{ $y }}</option>@endforeach
+            </select></div>
+        @endif
+    </div>
+
+    <div class="m-head">
+        <div class="org">{{ \App\Models\Setting::get('org_name') }}</div>
+        <div class="sub">{{ str_replace('{year}', $selectedYear, \App\Models\Setting::get('schedule_title')) }}</div>
+    </div>
+
+    <div class="m-list sel-{{ $mobileDefault }}" id="m-list">
+        @foreach ($mobile['months'] as $month)
+            <h2 class="m-month">{{ $month['name'] }}</h2>
+            @foreach ($month['rows'] as $row)
+                <div class="m-row">
+                    <span class="d">{{ $row['day'] }}</span>
+                    <span class="n">{{ $row['name'] }}</span>
+                    <span class="tm">@foreach ($row['times'] as $i => $t)<span class="t t{{ $i }}">{{ $t }}</span>@endforeach</span>
+                </div>
+            @endforeach
+        @endforeach
+        @if (empty($mobile['months']))<p class="muted">There are no offerings entered for {{ $selectedYear }}.</p>@endif
+    </div>
+
+    <p class="muted" style="margin-top:1rem">Times are Friday sunset (the day before the Sabbath date shown), in the location's local time zone.</p>
+
+    <div class="m-actions">
+        <a class="btn big gold" id="m-pdf" target="_blank" rel="noopener" href="{{ $pdfs[$mobileDefault] ?? '#' }}">View/Print PDF</a>
+    </div>
+
+    @if ($zipsLoaded)
+    <details>
+        <summary>Use a ZIP code instead</summary>
+        <form method="get" action="{{ route('home') }}">
+            <input type="hidden" name="year" value="{{ $selectedYear }}">
+            <input type="text" name="zip[]" placeholder="ZIP code" inputmode="numeric" maxlength="10" required aria-label="ZIP code">
+            <input type="text" name="label[]" placeholder="Name (optional), e.g. Someville SDA Church" maxlength="60" aria-label="Name">
+            <button class="btn big" type="submit">Show times</button>
+        </form>
+    </details>
+    @endif
+</div>
+@endif
 @endsection
 
 @push('scripts')
 <script>
+// Phone layout: switch location client-side (and remember it on this device).
+(() => {
+    const sel = document.getElementById('m-city');
+    if (!sel) return;
+    const list = document.getElementById('m-list'), pdf = document.getElementById('m-pdf');
+    const apply = () => {
+        const o = sel.options[sel.selectedIndex];
+        list.className = 'm-list sel-' + o.value;
+        if (pdf && o.dataset.pdf) pdf.href = o.dataset.pdf;
+    };
+    try {
+        const saved = localStorage.getItem('sunset.loc');
+        if (saved && !location.search) {
+            const i = [...sel.options].findIndex(o => o.dataset.key === saved);
+            if (i >= 0) sel.selectedIndex = i;
+        }
+    } catch (e) {}
+    sel.addEventListener('change', () => {
+        apply();
+        try { localStorage.setItem('sunset.loc', sel.options[sel.selectedIndex].dataset.key); } catch (e) {}
+    });
+    apply();
+    document.getElementById('m-year')?.addEventListener('change', e => {
+        const u = new URL(location.href); u.searchParams.set('year', e.target.value); location.href = u;
+    });
+})();
+
 const gear = document.getElementById('gear'), options = document.getElementById('options');
 gear?.addEventListener('click', () => {
     const show = options.hidden;

@@ -40,7 +40,9 @@ class ScheduleBuilder
                 'lat' => (float) $city->latitude,
                 'lon' => (float) $city->longitude,
                 'tz' => $city->timezone,
+                'id' => $city->id,
                 'zip' => null,
+                'label' => '',
                 'city' => $city->name,
                 'state' => $city->state,
             ];
@@ -54,7 +56,9 @@ class ScheduleBuilder
                 'lat' => (float) $zip->latitude,
                 'lon' => (float) $zip->longitude,
                 'tz' => $zip->timezone,
+                'id' => null,
                 'zip' => $zip->zip,
+                'label' => $label,
                 'city' => $zip->city,
                 'state' => $zip->state,
             ];
@@ -88,6 +92,36 @@ class ScheduleBuilder
                     ),
                 ];
             })->all();
+    }
+
+    /**
+     * Data for the phone layout: one list of offerings (grouped by month) with a sunset per location,
+     * so a single location can be chosen client-side.
+     *
+     * @return array{locations:array,months:array}
+     */
+    public function mobile(int $year, Collection $cities, array $custom = []): array
+    {
+        $locations = $this->locations($cities, $custom);
+        $months = [];
+        foreach ($this->rows($year, $locations) as $r) {
+            $m = (int) $r['sabbath']->format('n');
+            $months[$m]['name'] = strtoupper($r['sabbath']->format('F'));
+            $months[$m]['rows'][] = [
+                'day' => (int) $r['sabbath']->format('j'),
+                'name' => $r['name'],
+                'times' => array_map(fn ($t) => $t?->format('g:i') ?? '—', $r['sunsets']),
+            ];
+        }
+
+        return [
+            'locations' => array_map(fn ($l) => $l + [
+                'name' => $l['zip'] === null
+                    ? $l['city'].', '.$l['state']
+                    : ($l['label'] !== '' ? $l['label'] : $l['city'].', '.$l['state'].' ('.$l['zip'].')'),
+            ], $locations),
+            'months' => array_values($months),
+        ];
     }
 
     /**
