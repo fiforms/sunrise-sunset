@@ -34,6 +34,8 @@
     .api-links code { font-size: .95em; }
     #toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translate(-50%, 1rem); background: #1f2933; color: #fff; padding: .7rem 1.2rem; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.3); opacity: 0; pointer-events: none; transition: all .2s; z-index: 50; }
     #toast.show { opacity: 1; transform: translate(-50%, 0); }
+    header.site nav .gear { display: inline-flex; align-items: center; gap: .4rem; }
+    header.site nav .gear .icon { display: block; }
     header.site nav #calc-link { margin-right: .5rem; }
     header.site nav #share { margin-right: 0; background: none; cursor: pointer; color: inherit; font: inherit; }
     .toolbar { display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: 1rem; }
@@ -95,9 +97,9 @@
 @endpush
 
 @section('header-tools')
-    <button type="button" class="gear" id="share" title="Copy a link to this schedule" aria-label="Share: copy link to this schedule">&#x1F517; Share</button>
-    <a class="gear" id="calc-link" href="{{ route('calculator') }}" title="Calculate sunrise and sunset for any date and place">&#x1F305; Calculator</a>
-    <button type="button" class="gear" id="gear" aria-controls="options" aria-expanded="{{ $openOptions ? 'true' : 'false' }}">Choose Year and Locations</button>
+    <button type="button" class="gear" id="share" title="Copy a link to this schedule" aria-label="Share: copy link to this schedule"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg></button>
+    <a class="gear" id="calc-link" href="{{ route('calculator') }}" title="Calculator: sunrise and sunset for any date and place" aria-label="Calculator"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="2.5" width="14" height="19" rx="2"/><rect x="8" y="5.5" width="8" height="4" rx=".5"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01M8.5 20h.01M12 20h.01" stroke-width="2.6"/></svg></a>
+    <button type="button" class="gear" id="gear" aria-controls="options" aria-expanded="{{ $openOptions ? 'true' : 'false' }}" title="Choose the year and locations"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg> Customize</button>
 @endsection
 
 @section('content')
@@ -181,7 +183,7 @@
         </div>
     @endforeach
     @if (empty($schedule['pages']))<div class="alert err">There are no offerings entered for {{ $schedule['year'] }}.</div>@endif
-    <p class="muted noprint">Times are Friday sunset in each location's local time zone, rounded to the nearest minute. Use “Choose Year and Locations” at the top right to change the year or locations.</p>
+    <p class="muted noprint">Times are Friday sunset in each location's local time zone, rounded to the nearest minute. Use “Customize” at the top right to change the year or locations.</p>
 @endif
 </div>{{-- /.desk --}}
 

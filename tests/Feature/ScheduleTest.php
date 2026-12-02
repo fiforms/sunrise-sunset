@@ -44,7 +44,7 @@ class ScheduleTest extends TestCase
         $this->get('/')->assertOk()
             ->assertSee('Local Church Budget')->assertSee('5:22')->assertSee('Charlotte')
             ->assertDontSee('Raleigh</small>', false) // not selected by default
-            ->assertSee('id="gear"', false)->assertSee('Choose Year and Locations')->assertSee('View/Print PDF')->assertDontSee('window.print');
+            ->assertSee('id="gear"', false)->assertSee('Customize')->assertSee('View/Print PDF')->assertDontSee('window.print');
     }
 
     public function test_phone_layout_has_a_location_dropdown_with_every_city_and_month_headings(): void
