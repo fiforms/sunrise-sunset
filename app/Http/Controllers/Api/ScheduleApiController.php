@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 class ScheduleApiController extends Controller
 {
@@ -32,44 +33,91 @@ class ScheduleApiController extends Controller
     }
 
     /**
-     * GET /api/schedule?year=2027&zip=28202
-     * zip may be repeated (zip[]=28202&zip[]=28801) or comma-separated (zip=28202,28801).
+     * GET /api/schedule?year=2027&zip=28202,28801
+     * GET /api/schedule?year=2027&lat=35.229&lon=-80.8419&tz=America/New_York
+     * zip may be repeated (zip[]=...) or comma-separated; lat/lon/tz may be repeated in matching order
+     * (lat[]=..&lon[]=..&tz[]=..) or comma-separated. ZIP and coordinate locations can be mixed (max 20 total).
      */
     public function schedule(Request $request): JsonResponse
     {
         $years = $this->builder->availableYears();
 
-        $zips = Collection::make((array) $request->query('zip', []))
-            ->flatMap(fn ($z) => preg_split('/[\s,]+/', (string) $z, -1, PREG_SPLIT_NO_EMPTY))
-            ->map(fn ($z) => substr(preg_replace('/\D/', '', $z), 0, 5))
-            ->unique()->values();
+        $list = fn (string $key) => Collection::make((array) $request->query($key, []))
+            ->filter(fn ($v) => is_scalar($v))
+            ->flatMap(fn ($v) => preg_split('/[\s,]+/', (string) $v, -1, PREG_SPLIT_NO_EMPTY))
+            ->values();
+
+        $zips = $list('zip')->map(fn ($z) => substr(preg_replace('/\D/', '', $z), 0, 5))->unique()->values();
+        $lats = $list('lat')->all();
+        $lons = $list('lon')->all();
+        $tzs = $list('tz')->all();
+
+        // Names are free text (may contain commas/spaces), so they are never split: one per coordinate pair, in order.
+        $names = Collection::make((array) $request->query('name', []))
+            ->map(fn ($n) => is_scalar($n) ? $this->cleanName((string) $n) : null)->values()->all();
+
+        $coordCount = max(count($lats), count($lons), count($tzs));
+        if (count($lats) !== $coordCount || count($lons) !== $coordCount || count($tzs) !== $coordCount) {
+            throw ValidationException::withMessages(['lat' => 'lat, lon and tz must be given together, the same number of times.']);
+        }
+
+        if ($names && count($names) !== $coordCount) {
+            throw ValidationException::withMessages(['name' => 'Give one name per lat/lon pair (leave a name empty to skip it), using name[]= for several.']);
+        }
 
         $validator = Validator::make([
             'year' => $request->query('year', $years->last()),
             'zip' => $zips->all(),
+            'lat' => $lats,
+            'lon' => $lons,
+            'tz' => $tzs,
         ], [
             'year' => ['required', 'integer', 'in:'.implode(',', $years->all() ?: [0])],
-            'zip' => ['required', 'array', 'min:1', 'max:20'],
+            'zip' => ['array'],
             'zip.*' => ['digits:5', 'exists:zip_codes,zip'],
+            'lat' => ['array'],
+            'lat.*' => ['numeric', 'between:-90,90'],
+            'lon' => ['array'],
+            'lon.*' => ['numeric', 'between:-180,180'],
+            'tz' => ['array'],
+            'tz.*' => ['timezone:all'],
         ], [
             'year.in' => 'No offering schedule exists for that year. See /api/years.',
-            'zip.required' => 'Provide at least one ZIP code, e.g. ?zip=28202.',
             'zip.*.digits' => 'ZIP codes must be 5 digits.',
             'zip.*.exists' => 'ZIP code :input was not found.',
+            'lat.*.between' => 'Latitude must be between -90 and 90.',
+            'lon.*.between' => 'Longitude must be between -180 and 180.',
+            'tz.*.timezone' => 'Time zone :input is not a valid IANA name, e.g. America/New_York.',
         ]);
 
         $data = $validator->validate();
 
-        $locations = $this->builder->locations(
-            Collection::make(),
-            array_map(fn ($z) => ['zip' => $z, 'label' => null], $data['zip'])
-        );
+        if (count($data['zip']) + $coordCount < 1) {
+            throw ValidationException::withMessages(['zip' => 'Provide a ZIP code (?zip=28202) or coordinates (?lat=35.2&lon=-80.8&tz=America/New_York).']);
+        }
+        if (count($data['zip']) + $coordCount > 20) {
+            throw ValidationException::withMessages(['zip' => 'At most 20 locations per request.']);
+        }
+
+        $custom = array_map(fn ($z) => ['zip' => $z, 'label' => null], $data['zip']);
+        foreach ($data['lat'] as $i => $lat) {
+            $custom[] = ['lat' => (float) $lat, 'lon' => (float) $data['lon'][$i], 'tz' => $data['tz'][$i], 'label' => $names[$i] ?? null];
+        }
+
+        $locations = $this->builder->locations(Collection::make(), $custom);
+        foreach ($locations as &$l) {
+            // Key used in each offering's "sunsets" object: the ZIP, or "lat,lon" for coordinates.
+            $l['key'] = $l['zip'] ?? $l['lat'].','.$l['lon'];
+        }
+        unset($l);
         $rows = $this->builder->rows((int) $data['year'], $locations);
 
         return response()->json([
             'year' => (int) $data['year'],
             'note' => 'sunset_date is the Friday before sabbath_date. Times are local to each location, rounded to the nearest minute.',
             'locations' => array_map(fn ($l) => [
+                'key' => $l['key'],
+                'name' => $l['zip'] === null && $l['label'] !== '' ? $l['label'] : null,
                 'zip' => $l['zip'],
                 'city' => $l['city'],
                 'state' => $l['state'],
@@ -81,7 +129,7 @@ class ScheduleApiController extends Controller
                 $sunsets = [];
                 foreach ($locations as $i => $l) {
                     $t = $row['sunsets'][$i];
-                    $sunsets[$l['zip']] = $t === null ? null : [
+                    $sunsets[$l['key']] = $t === null ? null : [
                         'time' => $t->format('g:i'),
                         'time24' => $t->format('H:i'),
                         'iso' => $t->format('c'),
@@ -96,5 +144,15 @@ class ScheduleApiController extends Controller
                 ];
             }, $rows),
         ]);
+    }
+
+    /** Plain text only: no tags or control characters, single spaces, at most 60 characters. */
+    private function cleanName(string $name): string
+    {
+        $name = strip_tags($name);
+        $name = preg_replace('/[\p{C}<>]+/u', ' ', $name) ?? '';
+        $name = trim(preg_replace('/\s+/u', ' ', $name) ?? '');
+
+        return mb_substr($name, 0, 60);
     }
 }

@@ -30,7 +30,7 @@ class ScheduleBuilder
      * Resolve location columns from default cities plus custom ZIP codes.
      *
      * @param  Collection<int,City>  $cities  default cities, already ordered
-     * @param  array<int,array{zip:string,label:?string}>  $custom  ZIP codes must exist in zip_codes
+     * @param  array<int,array{zip:string,label:?string}|array{lat:float,lon:float,tz:string,label:?string}>  $custom  ZIP codes must exist in zip_codes
      * @return array<int,array{line1:string,line2:string,lat:float,lon:float,tz:string,zip:?string,city:string,state:string}>
      */
     public function locations(Collection $cities, array $custom = []): array
@@ -51,6 +51,23 @@ class ScheduleBuilder
             ];
         }
         foreach ($custom as $c) {
+            if (isset($c['lat'])) {
+                // Raw coordinates (API): no ZIP row involved.
+                $locations[] = [
+                    'line1' => trim((string) ($c['label'] ?? '')),
+                    'line2' => '',
+                    'lat' => (float) $c['lat'],
+                    'lon' => (float) $c['lon'],
+                    'tz' => $c['tz'],
+                    'id' => null,
+                    'zip' => null,
+                    'label' => trim((string) ($c['label'] ?? '')),
+                    'city' => null,
+                    'state' => null,
+                ];
+
+                continue;
+            }
             $zip = ZipCode::query()->find($c['zip']);
             $label = trim((string) ($c['label'] ?? ''));
             $locations[] = [

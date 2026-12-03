@@ -154,16 +154,16 @@
     </div>
 
     <p class="muted api-links">
-        Developers: this schedule is also available as JSON —
+        Developers: this schedule is also available as JSON (<a href="{{ route('api.docs') }}">API docs</a>) —
         <a href="{{ url('/api/years') }}">/api/years</a>
         @if ($apiExampleZip)
             · <a href="{{ url('/api/schedule') }}?year={{ $selectedYear }}&amp;zip={{ $apiExampleZip }}">/api/schedule?year={{ $selectedYear }}&amp;zip={{ $apiExampleZip }}</a>
         @endif
-        <span> (use <code>zip=</code> with one or more comma-separated ZIP codes)</span>
         <br>Or calculate sunset yourself, with no server calls:
         <a href="{{ route('calculator') }}">in-browser calculator</a> ·
         <a href="{{ route('reference.js') }}">JavaScript</a> ·
-        <a href="{{ route('reference.vba') }}">Excel VBA</a>
+        <a href="{{ route('reference.vba') }}">Excel VBA</a> ·
+        <a href="https://github.com/fiforms/sunrise-sunset/blob/main/app/Services/SolarCalculator.php" target="_blank" rel="noopener">PHP</a>
     </p>
 </form>
 @endif
@@ -203,7 +203,7 @@
         @endif
         <p style="margin:.9rem 0 .4rem"><button class="btn big" type="submit" style="width:100%">Show schedule</button></p>
         <p class="muted api-links" style="margin:.6rem 0 0">
-            Developers: this schedule is also available as JSON —
+            Developers: this schedule is also available as JSON (<a href="{{ route('api.docs') }}">API docs</a>) —
             <a href="{{ url('/api/years') }}">/api/years</a>
             @if ($apiExampleZip)
                 · <a href="{{ url('/api/schedule') }}?year={{ $selectedYear }}&amp;zip={{ $apiExampleZip }}">/api/schedule?year={{ $selectedYear }}&amp;zip={{ $apiExampleZip }}</a>
@@ -211,7 +211,8 @@
             <br>Or calculate sunset yourself:
             <a href="{{ route('calculator') }}">calculator</a> ·
             <a href="{{ route('reference.js') }}">JS</a> ·
-            <a href="{{ route('reference.vba') }}">VBA</a>
+            <a href="{{ route('reference.vba') }}">VBA</a> ·
+            <a href="https://github.com/fiforms/sunrise-sunset/blob/main/app/Services/SolarCalculator.php" target="_blank" rel="noopener">PHP</a>
         </p>
     </form>
 

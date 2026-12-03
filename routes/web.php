@@ -14,6 +14,7 @@ Route::get('/schedule', [ScheduleController::class, 'legacy'])->name('schedule')
 Route::get('/schedule.pdf', [ScheduleController::class, 'pdf'])->middleware('throttle:20,1')->name('schedule.pdf');
 Route::get('/print', [ScheduleController::class, 'print'])->name('print');
 Route::get('/zip/{zip}', [ScheduleController::class, 'zip'])->middleware('throttle:60,1')->where('zip', '[0-9\-]{5,10}')->name('zip.lookup');
+Route::view('/api-docs', 'api-docs')->name('api.docs');
 Route::view('/calculator', 'calculator')->name('calculator');
 Route::get('/reference/sunrise_sunset.js', fn () => response()->file(base_path('reference/sunrise_sunset.js'), ['Content-Type' => 'text/javascript; charset=utf-8']))->name('reference.js');
 Route::get('/reference/sunrise_sunset.vba', fn () => response()->file(base_path('reference/sunrise_sunset.vba'), ['Content-Type' => 'text/plain; charset=utf-8']))->name('reference.vba');

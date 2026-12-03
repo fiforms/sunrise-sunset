@@ -32,6 +32,8 @@
             lookup contacts our server. Feel free to use the code in your own project:
             <a href="{{ url('/reference/sunrise_sunset.js') }}">JavaScript</a> ·
             <a href="{{ url('/reference/sunrise_sunset.vba') }}">Excel VBA</a> ·
+            <a href="https://github.com/fiforms/sunrise-sunset/blob/main/app/Services/SolarCalculator.php" target="_blank" rel="noopener">PHP</a> ·
+            <a href="{{ route('api.docs') }}">JSON API</a> ·
             <a href="https://github.com/fiforms/sunrise-sunset" target="_blank" rel="noopener">GitHub</a>
             (MIT license).
         </p>
