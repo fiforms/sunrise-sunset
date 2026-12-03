@@ -121,6 +121,23 @@ class SolarCalculator
     }
 
     /**
+     * Sunset on $date as a local-time instant (in $timezone) rounded to the nearest second.
+     * Returns null when the sun does not set.
+     */
+    public function sunsetLocalSeconds(DateTimeInterface $date, float $lat, float $lon, string $timezone): ?DateTimeImmutable
+    {
+        $sunset = $this->times($date, $lat, $lon)['sunset'];
+        if ($sunset === null) {
+            return null;
+        }
+
+        $local = $sunset->setTimezone(new DateTimeZone($timezone));
+        $micro = (int) $local->format('u');
+
+        return $local->setTime((int) $local->format('G'), (int) $local->format('i'), (int) $local->format('s') + ($micro >= 500000 ? 1 : 0));
+    }
+
+    /**
      * Sunset formatted for the schedule: 12-hour local clock time without AM/PM (e.g. "5:22").
      * Returns null when the sun does not set.
      */

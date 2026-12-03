@@ -115,11 +115,11 @@ class ScheduleApiController extends Controller
             $l['key'] = $l['zip'] ?? $l['lat'].','.$l['lon'];
         }
         unset($l);
-        $rows = $this->builder->rows((int) $data['year'], $locations);
+        $rows = $this->builder->rows((int) $data['year'], $locations, true);
 
         return response()->json([
             'year' => (int) $data['year'],
-            'note' => 'sunset_date is the Friday before sabbath_date. Times are local to each location, rounded to the nearest minute.',
+            'note' => 'sunsets is the Friday sunset (sunset_date), saturday_sunsets the sunset at the end of the Sabbath (sabbath_date). Times are local to each location: time and time24 are rounded to the nearest minute, iso to the nearest second.',
             'locations' => array_map(fn ($l) => [
                 'key' => $l['key'],
                 'name' => $l['zip'] === null && $l['label'] !== '' ? $l['label'] : null,
@@ -131,21 +131,26 @@ class ScheduleApiController extends Controller
                 'timezone' => $l['tz'],
             ], $locations),
             'offerings' => array_map(function ($row) use ($locations) {
-                $sunsets = [];
-                foreach ($locations as $i => $l) {
-                    $t = $row['sunsets'][$i];
-                    $sunsets[$l['key']] = $t === null ? null : [
-                        'time' => $t->format('g:i'),
-                        'time24' => $t->format('H:i'),
-                        'iso' => $t->format('c'),
-                    ];
-                }
+                $format = function (string $minutes, string $seconds) use ($row, $locations) {
+                    $out = [];
+                    foreach ($locations as $i => $l) {
+                        $t = $row[$minutes][$i];
+                        $out[$l['key']] = $t === null ? null : [
+                            'time' => $t->format('g:i'),
+                            'time24' => $t->format('H:i'),
+                            'iso' => $row[$seconds][$i]->format('c'),
+                        ];
+                    }
+
+                    return $out;
+                };
 
                 return [
                     'sabbath_date' => $row['sabbath']->format('Y-m-d'),
                     'sunset_date' => $row['friday']->format('Y-m-d'),
                     'name' => $row['name'],
-                    'sunsets' => $sunsets,
+                    'sunsets' => $format('sunsets', 'sunsets_sec'),
+                    'saturday_sunsets' => $format('saturday_sunsets', 'saturday_sunsets_sec'),
                 ];
             }, $rows),
         ]);

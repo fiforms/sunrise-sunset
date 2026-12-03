@@ -91,26 +91,35 @@ class ScheduleBuilder
      * One entry per offering in $year, with a sunset (local rounded-minute DateTimeImmutable, or null)
      * for each location, calculated for the Friday before the Sabbath.
      *
+     * With $detailed, each row also carries sunsets_sec (Friday, nearest second), saturday_sunsets (the Sabbath
+     * itself, nearest minute) and saturday_sunsets_sec.
+     *
      * @return array<int,array{sabbath:DateTimeImmutable,friday:DateTimeImmutable,name:string,sunsets:array<int,?DateTimeImmutable>}>
      */
-    public function rows(int $year, array $locations): array
+    public function rows(int $year, array $locations, bool $detailed = false): array
     {
         return Offering::query()
             ->whereBetween('sabbath_date', ["$year-01-01", "$year-12-31"])
             ->orderBy('sabbath_date')->get()
-            ->map(function (Offering $o) use ($locations) {
+            ->map(function (Offering $o) use ($locations, $detailed) {
                 $sabbath = DateTimeImmutable::createFromInterface($o->sabbath_date);
                 $friday = $sabbath->modify('-1 day');
+
+                $each = fn (string $method, $date) => array_map(
+                    fn ($l) => $this->solar->$method($date, $l['lat'], $l['lon'], $l['tz']),
+                    $locations
+                );
 
                 return [
                     'sabbath' => $sabbath,
                     'friday' => $friday,
                     'name' => $o->name,
-                    'sunsets' => array_map(
-                        fn ($l) => $this->solar->sunsetLocal($friday, $l['lat'], $l['lon'], $l['tz']),
-                        $locations
-                    ),
-                ];
+                    'sunsets' => $each('sunsetLocal', $friday),
+                ] + ($detailed ? [
+                    'sunsets_sec' => $each('sunsetLocalSeconds', $friday),
+                    'saturday_sunsets' => $each('sunsetLocal', $sabbath),
+                    'saturday_sunsets_sec' => $each('sunsetLocalSeconds', $sabbath),
+                ] : []);
             })->all();
     }
 

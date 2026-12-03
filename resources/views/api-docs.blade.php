@@ -35,7 +35,7 @@
 {"zip": "28202", "city": "Charlotte", "state": "NC", "latitude": 35.229, "longitude": -80.8419, "timezone": "America/New_York"}</pre>
 
     <h2>GET /api/schedule</h2>
-    <p>Sunset times for the Friday before each offering Sabbath of a year, at one or more locations.</p>
+    <p>Sunset times for the Friday before each offering Sabbath of a year, and for the Sabbath evening itself, at one or more locations.</p>
     <table>
         <tr><th>Parameter</th><th>Description</th></tr>
         <tr><td><code>year</code></td><td>Optional. Defaults to the latest year with a schedule.</td></tr>
@@ -71,16 +71,26 @@
       "sunset_date": "2027-01-01",
       "name": "Local Church Budget",
       "sunsets": {
-        "35.229,-80.8419": {"time": "5:22", "time24": "17:22", "iso": "2027-01-01T17:22:00-05:00"}
+        "35.229,-80.8419": {"time": "5:22", "time24": "17:22", "iso": "2027-01-01T17:22:01-05:00"}
+      },
+      "saturday_sunsets": {
+        "35.229,-80.8419": {"time": "5:23", "time24": "17:23", "iso": "2027-01-02T17:22:48-05:00"}
       }
     }
   ]
 }</pre>
     <ul>
         <li>Each location has a <code>key</code> (and <code>name</code>, <code>null</code> unless you supplied one): its ZIP code, or <code>"lat,lon"</code> for custom coordinates. It is the key in every offering's <code>sunsets</code> object.</li>
-        <li><code>sunset_date</code> is the Friday before <code>sabbath_date</code>. Times are local to the location (daylight saving included), rounded to the nearest minute.</li>
+        <li><code>sunsets</code> is the sunset on <code>sunset_date</code>, the Friday before <code>sabbath_date</code>, when the Sabbath begins.
+            <code>saturday_sunsets</code> is the sunset on <code>sabbath_date</code> itself, when it ends. Both are keyed by location <code>key</code>.</li>
+        <li>Times are local to the location (daylight saving included). <code>time</code> and <code>time24</code> are rounded to the nearest minute, as on the printed schedule;
+            <code>iso</code> is rounded to the nearest second, so it can differ slightly from the minute values (for example <code>17:22:48</code> next to <code>17:23</code>).</li>
         <li>A sunset of <code>null</code> means the sun does not set that day.</li>
-        <li>Time zones for coordinates come from <a href="https://github.com/evansiroky/timezone-boundary-builder" target="_blank" rel="noopener">timezone-boundary-builder</a> data, &copy; OpenStreetMap contributors (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>), with borders simplified to roughly 500&nbsp;m. Pass <code>tz</code> explicitly for a point right on a border.</li>
+        <li>Time zones for coordinates come from <a href="{{ route('reference.tzdata') }}">a boundary file</a>
+            <a href="{{ route('reference.tzreadme') }}">derived from</a>
+            <a href="https://github.com/evansiroky/timezone-boundary-builder" target="_blank" rel="noopener">timezone-boundary-builder</a>,
+            &copy; OpenStreetMap contributors (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>),
+            with borders simplified to roughly 500&nbsp;m. Pass <code>tz</code> explicitly for a point right on a border.</li>
         <li>Invalid input returns HTTP 422 with <code>{"message": ..., "errors": {...}}</code>.</li>
     </ul>
 </div>
