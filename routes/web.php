@@ -17,6 +17,8 @@ Route::get('/zip/{zip}', [ScheduleController::class, 'zip'])->middleware('thrott
 Route::view('/api-docs', 'api-docs')->name('api.docs');
 Route::view('/calculator', 'calculator')->name('calculator');
 Route::get('/reference/sunrise_sunset.js', fn () => response()->file(base_path('reference/sunrise_sunset.js'), ['Content-Type' => 'text/javascript; charset=utf-8']))->name('reference.js');
+Route::get('/reference/timezone_lookup.js', fn () => response()->file(base_path('reference/timezone_lookup.js'), ['Content-Type' => 'text/javascript; charset=utf-8']))->name('reference.tzjs');
+Route::get('/reference/timezones.bin', fn () => response()->file(resource_path('data/timezones.bin'), ['Content-Type' => 'application/octet-stream']))->name('reference.tzdata');
 Route::get('/reference/sunrise_sunset.vba', fn () => response()->file(base_path('reference/sunrise_sunset.vba'), ['Content-Type' => 'text/plain; charset=utf-8']))->name('reference.vba');
 Route::get('/branding/logo', [BrandingController::class, 'logo'])->name('branding.logo');
 

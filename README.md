@@ -116,3 +116,6 @@ GeoJSON release, with borders simplified to about 500 m. The data is © OpenStre
 [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). To refresh it, download the release asset, unzip it and run
 `python3 scripts/build_tz_data.py combined-with-oceans.json resources/data/timezones.bin 0.005`.
 Against the unsimplified data, 1 of 4,000 random points worldwide resolved differently (a disputed border area).
+
+The calculator page uses the same data in the browser: `reference/timezone_lookup.js` (a port of the PHP class)
+reads `/reference/timezones.bin`, downloaded once when coordinates are typed in.

@@ -29,7 +29,12 @@
         <h1>Sunrise / Sunset Calculator</h1>
         <p class="muted">
             The calculation runs entirely in your browser using the same formulas as this site, so only the optional ZIP
-            lookup contacts our server. Feel free to use the code in your own project:
+            lookup contacts our server. For coordinates you type in, your browser works out the time zone itself, anywhere
+            in the world, from a 2.5&nbsp;MB border file it downloads once
+            (<a href="{{ route('reference.tzjs') }}">lookup code</a> ·
+            <a href="{{ route('reference.tzdata') }}">data</a>, &copy; OpenStreetMap contributors,
+            <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>).
+            Feel free to use the code in your own project:
             <a href="{{ url('/reference/sunrise_sunset.js') }}">JavaScript</a> ·
             <a href="{{ url('/reference/sunrise_sunset.vba') }}">Excel VBA</a> ·
             <a href="https://github.com/fiforms/sunrise-sunset/blob/main/app/Services/SolarCalculator.php" target="_blank" rel="noopener">PHP</a> ·
@@ -86,6 +91,7 @@
 
 @push('scripts')
 <script src="{{ url('/reference/sunrise_sunset.js') }}"></script>
+<script src="{{ route('reference.tzjs') }}"></script>
 <script>
 // ---- Always-open calendar ----
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -137,20 +143,39 @@ document.getElementById('calToday').addEventListener('click', () => {
 document.getElementById('dateInput').value = todayStr;
 renderCal();
 const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-let placeTz = null;   // time zone from a ZIP lookup; null = use the browser's
+let placeTz = null;   // time zone from a ZIP or coordinate lookup; null = use the browser's
+let tzSource = null;  // 'zip' or 'coords'
 
 function updateTzNote() {
     document.getElementById('tzNote').textContent =
-        'Times are shown in ' + (placeTz ? 'the ZIP code’s time zone (' + placeTz + ')'
+        'Times are shown in ' + (placeTz ? (tzSource === 'zip' ? 'the ZIP code’s' : 'the coordinates’') + ' time zone (' + placeTz + ')'
                                          : 'your browser’s time zone (' + browserTz + ')') + '.';
 }
 updateTzNote();
 
-// Typing coordinates by hand drops the ZIP's time zone and place name.
+// Typing coordinates by hand drops the ZIP's time zone and place name, then looks the zone up in the browser.
+let tzData = null, tzTimer = null;
+async function resolveCoordTz() {
+    const lat = parseFloat(document.getElementById('latInput').value);
+    const lon = parseFloat(document.getElementById('lonInput').value);
+    if (isNaN(lat) || isNaN(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
+    try {
+        tzData = tzData || await TimezoneLookup.load(@json(route('reference.tzdata')));
+    } catch (e) { return; }   // keep showing the browser's time zone
+    // Ignore the result if the inputs changed while the file was loading.
+    if (lat !== parseFloat(document.getElementById('latInput').value) ||
+        lon !== parseFloat(document.getElementById('lonInput').value)) return;
+    placeTz = tzData.find(lat, lon);
+    tzSource = 'coords';
+    updateTzNote();
+    calculate();
+}
 ['latInput', 'lonInput'].forEach(id => document.getElementById(id).addEventListener('input', () => {
     placeTz = null;
     document.getElementById('zipNote').textContent = '';
     updateTzNote();
+    clearTimeout(tzTimer);
+    tzTimer = setTimeout(resolveCoordTz, 300);
 }));
 
 async function lookupZip() {
@@ -165,6 +190,7 @@ async function lookupZip() {
         document.getElementById('latInput').value = z.latitude;
         document.getElementById('lonInput').value = z.longitude;
         placeTz = z.timezone || null;
+        tzSource = 'zip';
         note.textContent = z.city + ', ' + z.state + ' (' + z.latitude + ', ' + z.longitude + ')';
         updateTzNote();
         calculate();
