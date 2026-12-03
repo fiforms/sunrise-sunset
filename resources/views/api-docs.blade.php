@@ -6,6 +6,7 @@
     .doc { max-width: 760px; margin: 0 auto; }
     .doc h2 { margin: 1.6rem 0 .4rem; font-size: 1.1rem; }
     .doc pre { background: #f3f6fa; border: 1px solid #dde3ea; border-radius: 6px; padding: .7rem .9rem; overflow-x: auto; font-size: .85rem; }
+    .doc pre.json { background: #1e2530; border-color: #1e2530; color: #e4e9f0; }
     .doc table { border-collapse: collapse; width: 100%; font-size: .9rem; }
     .doc th, .doc td { border-bottom: 1px solid #dde3ea; padding: .35rem .5rem; text-align: left; vertical-align: top; }
 </style>
@@ -26,13 +27,13 @@
 
     <h2>GET /api/years</h2>
     <p>Years that have an offering schedule.</p>
-    <pre><a href="{{ url('/api/years') }}">{{ url('/api/years') }}</a>
-{"years": [2027]}</pre>
+    <pre><a href="{{ url('/api/years') }}" target="_blank" rel="noopener">{{ url('/api/years') }}</a></pre>
+    <pre class="json">{"years": [2027]}</pre>
 
     <h2>GET /api/zip/{zip}</h2>
     <p>Town, coordinates and time zone for a US ZIP code (404 if unknown).</p>
-    <pre>{{ url('/api/zip/28202') }}
-{"zip": "28202", "city": "Charlotte", "state": "NC", "latitude": 35.229, "longitude": -80.8419, "timezone": "America/New_York"}</pre>
+    <pre><a href="{{ url('/api/zip/28202') }}" target="_blank" rel="noopener">{{ url('/api/zip/28202') }}</a></pre>
+    <pre class="json">{"zip": "28202", "city": "Charlotte", "state": "NC", "latitude": 35.229, "longitude": -80.8419, "timezone": "America/New_York"}</pre>
 
     <h2>GET /api/schedule</h2>
     <p>Sunset times for the Friday before each offering Sabbath of a year, and for the Sabbath evening itself, at one or more locations.</p>
@@ -54,12 +55,13 @@
                 order, as <code>name[]=</code> (leave one empty to skip it); names are not comma-separated.</td></tr>
     </table>
     <p>At least one ZIP or coordinate location is required, at most 20 in total.</p>
-<pre>/api/schedule?year=2027&amp;zip=28202,28801
-/api/schedule?year=2027&amp;lat=35.229&amp;lon=-80.8419&amp;name=Home
-/api/schedule?lat[]=35.229&amp;lon[]=-80.8419&amp;lat[]=47.6&amp;lon[]=-122.3&amp;name[]=Camp&amp;name[]=Office</pre>
+<pre>@foreach (['/api/schedule?year=2027&zip=28202,28801',
+    '/api/schedule?year=2027&lat=35.229&lon=-80.8419&name=Home',
+    '/api/schedule?lat[]=35.229&lon[]=-80.8419&lat[]=47.6&lon[]=-122.3&name[]=Camp&name[]=Office'] as $ex)
+<a href="{{ url($ex) }}" target="_blank" rel="noopener">{{ url($ex) }}</a>{{ $loop->last ? '' : "\n" }}@endforeach</pre>
 
     <p>Example response (abridged):</p>
-<pre>{
+<pre class="json">{
   "year": 2027,
   "locations": [
     {"key": "35.229,-80.8419", "name": "Home", "zip": null, "city": null, "state": null,
