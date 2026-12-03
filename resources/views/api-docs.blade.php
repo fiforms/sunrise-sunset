@@ -40,10 +40,14 @@
         <tr><th>Parameter</th><th>Description</th></tr>
         <tr><td><code>year</code></td><td>Optional. Defaults to the latest year with a schedule.</td></tr>
         <tr><td><code>zip</code></td><td>One or more ZIP codes, comma-separated or repeated (<code>zip[]=</code>).</td></tr>
-        <tr><td><code>lat</code>, <code>lon</code>, <code>tz</code></td>
-            <td>A custom location: latitude and longitude in decimal degrees (south and west are negative) and an
-                IANA time zone name such as <code>America/New_York</code>. For several, repeat or comma-separate all
-                three in the same order. Can be combined with <code>zip</code>.</td></tr>
+        <tr><td><code>lat</code>, <code>lon</code></td>
+            <td>A custom location: latitude and longitude in decimal degrees (south and west are negative). For several,
+                repeat or comma-separate both in the same order. Can be combined with <code>zip</code>.</td></tr>
+        <tr><td><code>tz</code></td>
+            <td>Optional IANA time zone name such as <code>America/New_York</code>. If omitted it is looked up from the
+                coordinates, anywhere in the world (international waters resolve to an <code>Etc/GMT±N</code> zone). When
+                given for several locations, it must be given for all of them, in order. The zone actually used is
+                returned as <code>timezone</code>.</td></tr>
         <tr><td><code>name</code></td>
             <td>Optional label for a custom location, returned as <code>name</code> in the response. Plain text only
                 (HTML is stripped, whitespace collapsed, 60 characters max). With several locations give one per pair, in
@@ -51,8 +55,8 @@
     </table>
     <p>At least one ZIP or coordinate location is required, at most 20 in total.</p>
 <pre>/api/schedule?year=2027&amp;zip=28202,28801
-/api/schedule?year=2027&amp;lat=35.229&amp;lon=-80.8419&amp;tz=America/New_York&amp;name=Home
-/api/schedule?lat[]=35.229&amp;lon[]=-80.8419&amp;tz[]=America/New_York&amp;lat[]=47.6&amp;lon[]=-122.3&amp;tz[]=America/Los_Angeles&amp;name[]=Camp&amp;name[]=Office</pre>
+/api/schedule?year=2027&amp;lat=35.229&amp;lon=-80.8419&amp;name=Home
+/api/schedule?lat[]=35.229&amp;lon[]=-80.8419&amp;lat[]=47.6&amp;lon[]=-122.3&amp;name[]=Camp&amp;name[]=Office</pre>
 
     <p>Example response (abridged):</p>
 <pre>{
@@ -76,6 +80,7 @@
         <li>Each location has a <code>key</code> (and <code>name</code>, <code>null</code> unless you supplied one): its ZIP code, or <code>"lat,lon"</code> for custom coordinates. It is the key in every offering's <code>sunsets</code> object.</li>
         <li><code>sunset_date</code> is the Friday before <code>sabbath_date</code>. Times are local to the location (daylight saving included), rounded to the nearest minute.</li>
         <li>A sunset of <code>null</code> means the sun does not set that day.</li>
+        <li>Time zones for coordinates come from <a href="https://github.com/evansiroky/timezone-boundary-builder" target="_blank" rel="noopener">timezone-boundary-builder</a> data, &copy; OpenStreetMap contributors (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>), with borders simplified to roughly 500&nbsp;m. Pass <code>tz</code> explicitly for a point right on a border.</li>
         <li>Invalid input returns HTTP 422 with <code>{"message": ..., "errors": {...}}</code>.</li>
     </ul>
 </div>

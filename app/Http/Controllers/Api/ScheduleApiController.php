@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\ZipCode;
 use App\Services\ScheduleBuilder;
+use App\Services\TimezoneLookup;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -13,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class ScheduleApiController extends Controller
 {
-    public function __construct(private ScheduleBuilder $builder) {}
+    public function __construct(private ScheduleBuilder $builder, private TimezoneLookup $timezones) {}
 
     /** GET /api/years — years that have an offering schedule. */
     public function years(): JsonResponse
@@ -34,9 +35,9 @@ class ScheduleApiController extends Controller
 
     /**
      * GET /api/schedule?year=2027&zip=28202,28801
-     * GET /api/schedule?year=2027&lat=35.229&lon=-80.8419&tz=America/New_York
+     * GET /api/schedule?year=2027&lat=35.229&lon=-80.8419[&tz=America/New_York]
      * zip may be repeated (zip[]=...) or comma-separated; lat/lon/tz may be repeated in matching order
-     * (lat[]=..&lon[]=..&tz[]=..) or comma-separated. ZIP and coordinate locations can be mixed (max 20 total).
+     * (lat[]=..&lon[]=..&tz[]=..) or comma-separated. tz is optional (looked up from the coordinates). ZIP and coordinate locations can be mixed (max 20 total).
      */
     public function schedule(Request $request): JsonResponse
     {
@@ -57,8 +58,8 @@ class ScheduleApiController extends Controller
             ->map(fn ($n) => is_scalar($n) ? $this->cleanName((string) $n) : null)->values()->all();
 
         $coordCount = max(count($lats), count($lons), count($tzs));
-        if (count($lats) !== $coordCount || count($lons) !== $coordCount || count($tzs) !== $coordCount) {
-            throw ValidationException::withMessages(['lat' => 'lat, lon and tz must be given together, the same number of times.']);
+        if (count($lats) !== $coordCount || count($lons) !== $coordCount || ($tzs && count($tzs) !== $coordCount)) {
+            throw ValidationException::withMessages(['lat' => 'Give lat and lon together, the same number of times (tz is optional, but if given must match too).']);
         }
 
         if ($names && count($names) !== $coordCount) {
@@ -93,7 +94,7 @@ class ScheduleApiController extends Controller
         $data = $validator->validate();
 
         if (count($data['zip']) + $coordCount < 1) {
-            throw ValidationException::withMessages(['zip' => 'Provide a ZIP code (?zip=28202) or coordinates (?lat=35.2&lon=-80.8&tz=America/New_York).']);
+            throw ValidationException::withMessages(['zip' => 'Provide a ZIP code (?zip=28202) or coordinates (?lat=35.2&lon=-80.8).']);
         }
         if (count($data['zip']) + $coordCount > 20) {
             throw ValidationException::withMessages(['zip' => 'At most 20 locations per request.']);
@@ -101,7 +102,11 @@ class ScheduleApiController extends Controller
 
         $custom = array_map(fn ($z) => ['zip' => $z, 'label' => null], $data['zip']);
         foreach ($data['lat'] as $i => $lat) {
-            $custom[] = ['lat' => (float) $lat, 'lon' => (float) $data['lon'][$i], 'tz' => $data['tz'][$i], 'label' => $names[$i] ?? null];
+            $tz = $data['tz'][$i] ?? $this->timezones->find((float) $lat, (float) $data['lon'][$i]);
+            if ($tz === null) {
+                throw ValidationException::withMessages(["lat.$i" => "Could not determine a time zone for $lat,{$data['lon'][$i]}. Pass tz=Area/City."]);
+            }
+            $custom[] = ['lat' => (float) $lat, 'lon' => (float) $data['lon'][$i], 'tz' => $tz, 'label' => $names[$i] ?? null];
         }
 
         $locations = $this->builder->locations(Collection::make(), $custom);
