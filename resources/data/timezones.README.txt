@@ -1,0 +1,32 @@
+timezones.bin - time zone boundaries for lat/lon -> IANA zone lookup
+====================================================================
+
+Source
+  timezone-boundary-builder, release 2026f
+  https://github.com/evansiroky/timezone-boundary-builder
+  Asset: timezones-with-oceans.geojson.zip (file inside: combined-with-oceans.json)
+  444 zones, including Etc/GMT+N zones for international waters.
+
+Licence
+  (c) OpenStreetMap contributors. Open Database License (ODbL) 1.0:
+  https://opendatacommons.org/licenses/odbl/1-0/
+  timezones.bin is a derived database of the source data and remains under the ODbL.
+  The code that reads it (app/Services/TimezoneLookup.php, reference/timezone_lookup.js)
+  is MIT-licensed like the rest of this repository.
+
+How it was built
+  gh release download 2026f -R evansiroky/timezone-boundary-builder -p 'timezones-with-oceans.geojson.zip'
+  unzip timezones-with-oceans.geojson.zip
+  python3 scripts/build_tz_data.py combined-with-oceans.json resources/data/timezones.bin 0.005
+
+  Requires Python 3 and Shapely (the script was run with Shapely 1.8). Each polygon is simplified with
+  shapely's simplify(0.005 degrees, preserve_topology=True), about 500 m, then coordinates are rounded
+  to 1e-5 degrees. Result: 1,356 polygons, about 2.5 MB.
+
+File format
+  Documented in the docstring of scripts/build_tz_data.py.
+
+Accuracy
+  Checked against the unsimplified source at 4,000 random points between 56S and 72N: 1 differed
+  (43.2202, 41.7806, a disputed border area). Simplification can misplace points within roughly
+  500 m of a zone border.

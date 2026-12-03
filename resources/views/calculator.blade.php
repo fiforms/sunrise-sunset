@@ -32,7 +32,8 @@
             lookup contacts our server. For coordinates you type in, your browser works out the time zone itself, anywhere
             in the world, from a 2.5&nbsp;MB border file it downloads once
             (<a href="{{ route('reference.tzjs') }}">lookup code</a> ·
-            <a href="{{ route('reference.tzdata') }}">data</a>, &copy; OpenStreetMap contributors,
+            <a href="{{ route('reference.tzdata') }}">data</a>, <a href="{{ route('reference.tzreadme') }}">derived from</a>
+            timezone-boundary-builder, &copy; OpenStreetMap contributors,
             <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>).
             Feel free to use the code in your own project:
             <a href="{{ url('/reference/sunrise_sunset.js') }}">JavaScript</a> ·
