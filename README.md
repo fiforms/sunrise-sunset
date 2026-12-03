@@ -119,3 +119,14 @@ Against the unsimplified data, 1 of 4,000 random points worldwide resolved diffe
 
 The calculator page uses the same data in the browser: `reference/timezone_lookup.js` (a port of the PHP class)
 reads `/reference/timezones.bin`, downloaded once when coordinates are typed in.
+
+## Caching (Cloudflare)
+
+`/schedule.pdf` and the JSON API send `Cache-Control: public, max-age=300, s-maxage=1800` and an `ETag`:
+browsers reuse a response for 5 minutes, shared caches such as Cloudflare for 30 minutes, and both then
+revalidate by ETag. The PDF's ETag is computed from its inputs (schedule data, share URL, logo, template files),
+so a revalidation gets a `304` without running the PDF engine. An edit to offerings, cities, settings or the logo
+shows up within about 30 minutes; to show it sooner, purge the cache in Cloudflare (Caching > Purge Cache).
+Session/XSRF cookies are stripped from `public` responses (`StripCookiesFromPublicResponses`), because a
+response that sets a cookie is not cached. Cloudflare caches `.pdf` URLs by default; add a Cache Rule
+("eligible for cache", respect origin TTL) to cache `/api/*` too. Check `cf-cache-status` in the response headers.

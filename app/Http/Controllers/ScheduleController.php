@@ -128,11 +128,24 @@ class ScheduleController extends Controller
         );
         $shareUrl = $base.'/'.($params ? '?'.http_build_query($params, '', '&', PHP_QUERY_RFC3986) : '');
 
+        $logo = Branding::logoDataUri();
+
+        // The PDF is a pure function of these inputs, so use them (not the rendered bytes) as the ETag: a
+        // revalidation from the browser or Cloudflare is answered with 304 without running the PDF engine.
+        $headers = [
+            'ETag' => '"'.md5(json_encode([$result, $shareUrl, md5((string) $logo), $this->templateVersion()])).'"',
+            'Cache-Control' => 'public, max-age=300, s-maxage=1800, must-revalidate',
+        ];
+        $probe = response('', 200, $headers);
+        if ($probe->isNotModified($request)) {
+            return $probe;
+        }
+
         $render = fn (?string $logo) => Pdf::loadView('schedule.pdf', ['schedule' => $result, 'logo' => $logo, 'shareUrl' => $shareUrl, 'shareHost' => $shareHost])
             ->setPaper('letter', 'landscape');
 
         try {
-            $pdf = $render(Branding::logoDataUri());
+            $pdf = $render($logo);
             $output = $pdf->output();
         } catch (\Throwable $e) {
             // A logo the PDF engine cannot draw must not break the download.
@@ -140,11 +153,17 @@ class ScheduleController extends Controller
             $output = $render(null)->output();
         }
 
-        return response($output, 200, [
+        return response($output, 200, $headers + [
             'Content-Type' => 'application/pdf',
             // inline: the browser's PDF viewer shows it (with its own print/save buttons)
             'Content-Disposition' => 'inline; filename="sabbath-offering-schedule-'.$result['year'].'.pdf"',
         ]);
+    }
+
+    /** Changes when the PDF layout files change, so a deploy invalidates cached PDFs. */
+    private function templateVersion(): int
+    {
+        return max(array_map('filemtime', glob(resource_path('views/schedule/*.blade.php')) ?: [__FILE__]));
     }
 
     /** @return array{0: ?array, 1: MessageBag} the schedule (or null) and any validation errors */
